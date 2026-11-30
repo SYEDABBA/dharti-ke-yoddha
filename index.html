@@ -17,6 +17,9 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 #mp{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center}
 #mp button,#mp input{font-size:12px;padding:5px 8px;border-radius:10px;border:1px solid #fff9;background:#2a1a4acc;color:#fff;width:auto}
 #mp input{width:70px;text-align:center}#mps{color:#9ef;font-size:11px;text-shadow:0 0 3px #000}
+#ip{position:fixed;right:60px;bottom:188px;background:#000b;color:#ffd24a;font-size:13px;font-weight:bold;padding:5px 10px;border-radius:10px;border:1px solid #ffd24a;pointer-events:none;display:none}
+#warn{position:fixed;left:50%;transform:translateX(-50%);top:22%;background:#a00c;color:#fff;font-weight:bold;font-size:14px;padding:6px 14px;border-radius:12px;pointer-events:none;display:none}
+#pop{position:fixed;left:50%;top:30%;transform:translateX(-50%);text-align:center;color:#fff;background:linear-gradient(#1b0f3acc,#4a1b0acc);border:2px solid #ffd24a;border-radius:16px;padding:14px 26px;opacity:0;transition:opacity .6s;pointer-events:none;max-width:80%}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script></head><body>
@@ -37,10 +40,13 @@ const q=location.search,demo=/demo/.test(q);
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(R.domElement);
 const S=new THREE.Scene(),HOR=0xffc27a;S.fog=new THREE.Fog(HOR,70,280);
-{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3a6fc4');g.addColorStop(.55,'#ffb36b');g.addColorStop(1,'#ffd9a0');x.fillStyle=g;x.fillRect(0,0,2,256);S.background=new THREE.CanvasTexture(c)}
+const skyU={top:{value:new THREE.Color(0x3a6fc4)},bot:{value:new THREE.Color(0xffd9a0)}};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(420,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyU,
+ vertexShader:'varying float vy;void main(){vy=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'uniform vec3 top;uniform vec3 bot;varying float vy;void main(){gl_FragColor=vec4(mix(bot,top,clamp(vy*1.6,0.0,1.0)),1.0);}'}));sky.renderOrder=-1;S.add(sky);
 const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,500);
 onresize=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
-S.add(new THREE.HemisphereLight(0xffe2b0,0x4a5a7a,.9));
+const hemi=new THREE.HemisphereLight(0xffe2b0,0x4a5a7a,.9);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xffd9a0,1.5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const sc=sun.shadow.camera;sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.far=300;sun.shadow.bias=-.0005;S.add(sun,sun.target);
 const timeU={value:0};
 // toon
@@ -180,7 +186,7 @@ const cend=e=>{if(e.pointerId==cid)cid=null};cv.addEventListener('pointerup',cen
 const dns=[];function dnum(x,y,z,t,c){const d=document.createElement('div');d.className='dn';d.textContent=t;if(c)d.style.color=c;document.body.appendChild(d);dns.push({d,x,y,z,l:1})}
 // ---------- actions
 function hurtPlayer(a){if(P.roll>0)return;P.hp-=a;P.lastHit=0}
-function dealDamage(e,dmg,kx,kz,kb,by){if(by)e.by=by;e.hp-=dmg;e.hurt=.25;e.m.position.x+=kx*kb;e.m.position.z+=kz*kb;e.x=e.m.position.x;e.z=e.m.position.z;dnum(e.x,e.m.position.y+3,e.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff');if(e.type=='boar'||e.type=='deer'||e.type=='wolf'||e.type=='tiger')e.st=e.type=='deer'?'flee':'chase';
+function dealDamage(e,dmg,kx,kz,kb,by){if(by)e.by=by;e.hp-=dmg;e.hurt=.25;fx(e.m.position.x,e.m.position.y+2,e.m.position.z,0xffe27a,6,4,.35,2);e.m.position.x+=kx*kb;e.m.position.z+=kz*kb;e.x=e.m.position.x;e.z=e.m.position.z;dnum(e.x,e.m.position.y+3,e.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff');if(e.type=='boar'||e.type=='deer'||e.type=='wolf'||e.type=='tiger')e.st=e.type=='deer'?'flee':'chase';
  if(e.hp<=0)die(e)}
 function lootFor(t){kills++;
  if(t=='rakshas'){inv.shard++;say('Rakshas haara! Spirit shard mila.')}
@@ -190,21 +196,22 @@ function die(e){S.remove(e.m);const i=ents.indexOf(e);if(i>=0)ents.splice(i,1);i
  if(e.type=='boss'){bossDead=true;bcast({t:'bd'})}
  if(e.by&&e.by!=myId){bcast({t:'k',to:e.by,type:e.type})}else lootFor(e.type)}
 function hurt(tg,a){if(tg.local)hurtPlayer(a);else pend[tg.id]=(pend[tg.id]||0)+a}
-function cone(range,arc,dmg,kb){let hit=0;const fx=Math.sin(P.a),fz=Math.cos(P.a);for(const e of ents.slice()){if(e.type=='boss'?!P.in:P.in)continue;const dx=e.m.position.x-P.x,dz=e.m.position.z-P.z,d=Math.hypot(dx,dz);if(d>range+(e.type=='boss'?3:0))continue;if(arc<3&&(dx*fx+dz*fz)/Math.max(d,.01)<Math.cos(arc))continue;{const kx=dx/Math.max(d,.01),kz=dz/Math.max(d,.01);if(guestMode){bcast({t:'hit',id:e.id,dmg,kx,kz,kb,by:myId});dnum(e.m.position.x,e.m.position.y+3,e.m.position.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff')}else dealDamage(e,dmg,kx,kz,kb,null)}hit=1}
+function cone(range,arc,dmg,kb){dmg*=dmgMul;let hit=0;const fx=Math.sin(P.a),fz=Math.cos(P.a);for(const e of ents.slice()){if(e.type=='boss'?!P.in:P.in)continue;const dx=e.m.position.x-P.x,dz=e.m.position.z-P.z,d=Math.hypot(dx,dz);if(d>range+(e.type=='boss'?3:0))continue;if(arc<3&&(dx*fx+dz*fz)/Math.max(d,.01)<Math.cos(arc))continue;{const kx=dx/Math.max(d,.01),kz=dz/Math.max(d,.01);if(guestMode){bcast({t:'hit',id:e.id,dmg,kx,kz,kb,by:myId});dnum(e.m.position.x,e.m.position.y+3,e.m.position.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff')}else dealDamage(e,dmg,kx,kz,kb,null)}hit=1}
  if(hit){hitstop=Math.max(hitstop,kb>1?.1:.06);shake=kb>1?.5:.2}return hit}
 function doAttack(){if(P.atk>0||P.roll>0)return;if(P.st<6)return;P.hold=.001;P.atk=.32;P.atkT=.32;P.st-=6;trailT=.25;P.cur=P.combo;P.combo=(P.combo+1)%3;P.comboT=1;
  setTimeout(()=>{if(!P.heavyFired)cone(5.5,1.2,P.cur==2?16:9,P.cur==2?1.3:.6)},90);P.heavyFired=0}
 function releaseAtk(){}
 function doDash(){if(P.dash>0||P.st<25)return;P.st-=25;P.dash=.25;P.dx=Math.sin(P.a);P.dz=Math.cos(P.a);trailT=.3;setTimeout(()=>cone(7,3.2,18,1.5),80)}
-function doRoll(){if(P.roll>0||P.st<20)return;P.st-=20;P.roll=.38;const l=Math.hypot(inp.x,inp.y)||0;P.rx=Math.sin(P.a);P.rz=Math.cos(P.a)}
+function doRoll(){if(P.roll>0||P.st<20)return;P.st-=20;fx(P.x,hero.g.position.y+.3,P.z,0xc9b28a,16,4,.6,1.5);P.roll=.38;const l=Math.hypot(inp.x,inp.y)||0;P.rx=Math.sin(P.a);P.rz=Math.cos(P.a)}
 function nearest(arr,r){let b=null,bd=r;for(const n of arr){if(n.cd>0)continue;const d=Math.hypot(n.x-P.x,n.z-P.z);if(d<bd){bd=d;b=n}}return b}
 function interact(){if(P.in)return;const f=fires.find(f=>Math.hypot(f.x-P.x,f.z-P.z)<6);
  if(f){if(inv.meat>0){inv.meat--;inv.cooked++;say('Meat pakaya!');return}if(P.rest>0){say('Thoda ruko...');return}P.hp=Math.min(100,P.hp+30);P.st=100;P.rest=10;say('Aag ke paas aaram kiya. HP aur stamina bhar gaye.');return}
+ if(found.ghar&&!hasAstra&&Math.hypot(astra.position.x-P.x,astra.position.z-P.z)<5){hasAstra=1;dmgMul=1.6;astra.visible=false;hero.arm.children[0].material=T(0xffb060,{emissive:0xff6a00});trail.material.color.set(0xffa040);fx(P.x,hero.g.position.y+2,P.z,0xff9a30,24,4,1,4);showPop('Agneyastra mila','Talwar ab agni se chamakti hai: damage 60% zyada.');return}
  const n=nearest(nodes,5);if(n){n.cd=25;n.m.visible=false;const k=n.type;if(k=='wood')inv.wood+=2;else if(k=='stone')inv.stone++;else if(k=='herb')inv.herb++;else inv.fruit+=2;say(k+' mila');return}
  const m=mand.find(m=>!m.on&&Math.hypot(m.x-P.x,m.z-P.z)<8);if(m){m.on=1;m.m.material=T(0xffd24a,{emissive:0x886600});m.l.intensity=40;inv.shard+=2;say('Mandir roshan! Spirit shards mile. ('+mand.filter(a=>a.on).length+'/4)');return}
  if(inv.wood>=5&&inv.stone>=2){inv.wood-=5;inv.stone-=2;const g=new THREE.Group();const fl=new THREE.Mesh(new THREE.ConeGeometry(.6,1.6,6),new THREE.MeshBasicMaterial({color:0xff8a00}));fl.position.y=1;const lg=new THREE.Mesh(new THREE.CylinderGeometry(.9,1,.4,8),T(0x555555));g.add(fl,lg);const l=new THREE.PointLight(0xff8a00,30,22);l.position.y=2;g.add(l);const x=P.x+Math.sin(P.a)*3,z=P.z+Math.cos(P.a)*3;g.position.set(x,H(x,z),z);S.add(g);fires.push({x,z,fl});say('Campfire bana! Paas jaake INTERACT: meat pakao ya aaram karo.');return}
  say('Yahan kuch nahi. Campfire ke liye 5 wood + 2 stone chahiye.')}
-function eat(){if(inv.cooked>0){inv.cooked--;P.food=Math.min(100,P.food+45);P.hp=Math.min(100,P.hp+10);say('Pakka meat khaya.')}else if(inv.fruit>0){inv.fruit--;P.food=Math.min(100,P.food+20);say('Phal khaya.')}else if(inv.herb>0){inv.herb--;P.hp=Math.min(100,P.hp+30);say('Jadi-booti se HP badha.')}else if(inv.meat>0){inv.meat--;P.food=Math.min(100,P.food+15);P.hp-=5;say('Kaccha meat! Pakao pehle.')}else say('Khane ko kuch nahi.')}
+function eat(){const _b=inv.cooked+inv.fruit+inv.herb+inv.meat;if(_b>0)eatFx();if(inv.cooked>0){inv.cooked--;P.food=Math.min(100,P.food+45);P.hp=Math.min(100,P.hp+10);say('Pakka meat khaya.')}else if(inv.fruit>0){inv.fruit--;P.food=Math.min(100,P.food+20);say('Phal khaya.')}else if(inv.herb>0){inv.herb--;P.hp=Math.min(100,P.hp+30);say('Jadi-booti se HP badha.')}else if(inv.meat>0){inv.meat--;P.food=Math.min(100,P.food+15);P.hp-=5;say('Kaccha meat! Pakao pehle.')}else say('Khane ko kuch nahi.')}
 
 // ---------- cave guardians + runes
 for(let i=0;i<2;i++){const m=mkDemon(1.7,0x9aa0aa,0x444444,0x3a3f4a);addEnt('rakshas',m,45,cx+(i?-12:12),cz+26,{dmg:.2,spd:4,guard:1})}
@@ -216,8 +223,8 @@ const QL=[{k:'ghar',t:'Purana Ghar dhundo',x:0,z:10,r:16,say:'Purana Ghar: yahan
  {k:'gufa',t:'Gufa ke paas jao',x:cx,z:cz+20,r:12,say:'Gufa: andar se ek bhaari saans sunai de rahi hai... rakshas pehredaar khade hain.'}];
 const found={};let adh=1;
 function questTick(){if(adh==1){for(const q of QL){if(found[q.k])continue;const d=q.x==null?Math.abs(P.x-riverX(P.z)):Math.hypot(P.x-q.x,P.z-q.z);if(!P.in&&d<q.r){found[q.k]=1;inv.shard++;say(q.say);}}
-  if(QL.every(q=>found[q.k])){adh=2;setTimeout(()=>say('Adhyay 1 poora! Adhyay 2: chaar mandir roshan karo, phir gufa mein Ravan-chhaya ko haraao.'),4500)}}
- else if(adh==2&&mand.every(m=>m.on)){adh=3;say('Chaaron mandir jage! Ab gufa ke andar jao.')}
+  if(QL.every(q=>found[q.k])){adh=2;showPop('Adhyay 2','Chaar mandir roshan karo, phir gufa mein Ravan-chhaya ko haraao.');setTimeout(()=>say('Adhyay 1 poora! Adhyay 2: chaar mandir roshan karo, phir gufa mein Ravan-chhaya ko haraao.'),4500)}}
+ else if(adh==2&&mand.every(m=>m.on)){adh=3;say('Chaaron mandir jage! Ab gufa ke andar jao.');showPop('Antim Yudh','Gufa ke andar Ravan-chhaya tumhara intezaar kar raha hai.')}
  else if(adh<4&&bossDead){adh=4;say('Adhyay 2 poora! Dharti surakshit hai. Jai Shri Ram!')}
  let s='<b style="color:#ffd24a">'+(adh==1?'Adhyay 1: Is badi duniya mein ghoomo':adh==2?'Adhyay 2: Chaar mandir':adh==3?'Adhyay 2: Ravan-chhaya':'Poora!')+'</b><br>';
  if(adh==1)s+=QL.map(q=>(found[q.k]?'[x] ':'[ ] ')+q.t).join('<br>');else s+='Mandir '+mand.filter(m=>m.on).length+'/4 | Boss '+(bossDead?'haara':'baaki');
@@ -237,7 +244,7 @@ function drawMM(){const c=mx_;c.save();c.clearRect(0,0,130,130);c.beginPath();c.
  if(!P.in){const[a,b]=w2m(P.x,P.z);c.save();c.translate(a,b);c.rotate(-P.a+Math.PI);c.fillStyle='#fff';c.strokeStyle='#000';c.beginPath();c.moveTo(0,-5);c.lineTo(4,4);c.lineTo(-4,4);c.closePath();c.fill();c.stroke();c.restore()}
  c.restore()}
 // ---------- multiplayer (P2P via PeerJS public broker)
-let eT=0,status2=0;const rem={};let peer=null,conns=[],isHost=false,myId='',myName='Yoddha'+Math.floor(Math.random()*90+10),mpOn=0,lastSend=0;
+let eT=0,status2=0,sprT=0;const rem={};let peer=null,conns=[],isHost=false,myId='',myName='Yoddha'+Math.floor(Math.random()*90+10),mpOn=0,lastSend=0;
 const mps=$('mps');
 function nameTag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 26px sans-serif';x.fillStyle='#0009';x.fillRect(0,0,256,64);x.fillStyle='#fff';x.textAlign='center';x.fillText(name,128,30);x.fillStyle='#600';x.fillRect(28,42,200,10);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.scale.set(5,1.25,1);s.position.y=5;s.renderOrder=9;return{s,c,x,t}}
 function ensureRem(id,n){if(rem[id])return rem[id];const h=mkHero();const tg=nameTag(n);h.g.add(tg.s);rem[id]={h,tg,n,x:0,z:0,a:0,hp:100,in:0,tx:0,tz:0,ta:0};return rem[id]}
@@ -275,12 +282,47 @@ function mpTick(dt){if(!mpOn)return;lastSend-=dt;if(lastSend<=0&&conns.length){l
   const y=r.in?0:Math.max(H(r.x,r.z),-1.8);r.h.g.position.set(r.x,y,r.z);r.h.g.rotation.y=r.a;r.h.g.visible=true}}
 addEventListener('beforeunload',()=>{for(const c of conns)try{c.send({t:'bye',id:myId})}catch(e){}});
 
+
+// ---------- VFX particles
+const PN=90,parts=[];{const pg=new THREE.SphereGeometry(.22,6,6);for(let i=0;i<PN;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));m.visible=false;S.add(m);parts.push({m,l:0,vx:0,vy:0,vz:0,ml:1})}}
+function fx(x,y,z,col,n,spd,life,up=0){let k=0;for(const p of parts){if(k>=n)break;if(p.l>0)continue;p.l=p.ml=life*(.6+Math.random()*.6);p.m.visible=true;p.m.material.color.set(col);p.m.position.set(x,y,z);const a=Math.random()*6.28;p.vx=Math.cos(a)*spd*Math.random();p.vz=Math.sin(a)*spd*Math.random();p.vy=up+Math.random()*spd*.5;p.m.scale.setScalar(.6+Math.random()*.8);k++}}
+function fxTick(dt){for(const p of parts){if(p.l<=0)continue;p.l-=dt;if(p.l<=0){p.m.visible=false;continue}p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.vy-=3*dt;p.m.material.opacity=Math.min(1,p.l/p.ml*1.4)}}
+const eatRing=new THREE.Mesh(new THREE.TorusGeometry(1.2,.12,6,24),new THREE.MeshBasicMaterial({color:0x7dffb0,transparent:true,opacity:0}));eatRing.rotation.x=Math.PI/2;S.add(eatRing);let eatT=0;
+function eatFx(){eatT=1;fx(P.x,hero.g.position.y+1,P.z,0x9dffb8,14,2.5,.9,3)}
+// ---------- day / evening cycle
+const PAL=[[0,0x3a6fc4,0xffd9a0,1.5,0xffd9a0],[.3,0x4a90e2,0xcfe8ff,1.7,0xffffff],[.6,0x5b3a8a,0xff8a50,1.1,0xffa060],[.8,0x0b1030,0x2a2a5a,.35,0x8899ff],[1,0x3a6fc4,0xffd9a0,1.5,0xffd9a0]];
+const _c1=new THREE.Color(),_c2=new THREE.Color();let dayT=demo?0:.02,dayShown=0;
+function dayTick(dt){dayT=(dayT+dt/480)%1;let i=0;while(i<PAL.length-2&&dayT>PAL[i+1][0])i++;const a=PAL[i],b=PAL[i+1],f=(dayT-a[0])/(b[0]-a[0]);
+ skyU.top.value.set(a[1]).lerp(_c1.set(b[1]),f);skyU.bot.value.set(a[2]).lerp(_c2.set(b[2]),f);S.fog.color.copy(skyU.bot.value);
+ sun.intensity=a[3]+(b[3]-a[3])*f;sun.color.set(a[4]).lerp(_c1.set(b[4]),f);hemi.intensity=.35+sun.intensity*.35;
+ const ang=dayT*6.283;sun.position.set(P.x+Math.cos(ang)*80,Math.max(20,Math.sin(ang*.5+.4)*110+30),P.z+40);sky.position.copy(cam.position);
+ const ph=dayT<.55?'Din':dayT<.75?'Shaam':'Raat';if(ph!=dayShown){dayShown=ph;if(ph=='Shaam')say('Shaam ho rahi hai...');if(ph=='Raat')say('Raat ho gayi. Mashaal ya campfire ke paas raho.')}}
+// ---------- Astra pickup (Purana Ghar)
+const astra=new THREE.Group();{const pd=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.2,1.2,8),T(0xcdb892));pd.position.y=.6;const bl=new THREE.Mesh(new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color:0xff7a1a}));bl.scale.set(.5,2.6,.5);bl.position.y=2.6;bl.name='blade';const l=new THREE.PointLight(0xff7a1a,25,16);l.position.y=3;astra.add(pd,bl,l);astra.position.set(7,H(7,19),19);S.add(astra)}
+let hasAstra=0,dmgMul=1;astra.visible=false;
+// ---------- prompts, warnings, enemy bars
+const ipEl=document.createElement('div');ipEl.id='ip';document.body.appendChild(ipEl);
+const wEl=document.createElement('div');wEl.id='warn';document.body.appendChild(wEl);
+const pop=document.createElement('div');pop.id='pop';document.body.appendChild(pop);let popT=0;
+function showPop(t,s){pop.innerHTML='<div style="font-size:12px;letter-spacing:3px;color:#ffd24a">NAYA ADHYAY</div><div style="font-size:24px;font-weight:bold;margin:4px 0">'+t+'</div><div style="font-size:14px">'+s+'</div>';pop.style.opacity=1;popT=6}
+function promptText(){if(P.in)return'';const f=fires.find(f=>Math.hypot(f.x-P.x,f.z-P.z)<6);
+ if(f)return inv.meat>0?'[INTERACT] Meat pakao':P.rest>0?'':'[INTERACT] Aag ke paas aaram karo';
+ if(found.ghar&&!hasAstra&&Math.hypot(astra.position.x-P.x,astra.position.z-P.z)<5)return'[INTERACT] Agneyastra uthao';
+ const n=nearest(nodes,5);if(n)return{wood:'[INTERACT] Lakdi uthao',stone:'[INTERACT] Patthar uthao',herb:'[INTERACT] Jadi-booti todo',fruit:'[INTERACT] Fal todo'}[n.type];
+ const m=mand.find(m=>!m.on&&Math.hypot(m.x-P.x,m.z-P.z)<8);if(m)return'[INTERACT] Mandir roshan karo';
+ if(inv.wood>=5&&inv.stone>=2)return'[INTERACT] Campfire banao';return''}
+const MAXT={rakshas:20,deer:14,boar:24,wolf:22,tiger:55,boss:160};
+function barTick(e){const mx=MAXT[e.type]||e.max;if(e.hp>=mx&&!e.bar)return;
+ if(!e.bar){const c=document.createElement('canvas');c.width=64;c.height=8;const t=new THREE.CanvasTexture(c),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.scale.set(e.type=='boss'?2.4:1.6,.2,1);s.renderOrder=9;e.bar={s,c,t,h:-1};e.m.add(s)}
+ const b=e.bar;b.s.position.y=(e.type=='boss'?4.4:e.type=='tiger'?3.2:4.1)/(e.m.scale.x||1)*(e.type=='boss'?1:1);b.s.scale.x=(e.type=='boss'?2.4:1.6)/(e.m.scale.x||1);b.s.scale.y=.2/(e.m.scale.x||1);
+ if(b.h!=e.hp){b.h=e.hp;const x=b.c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,64,8);x.fillStyle='#e53935';x.fillRect(1,1,62*Math.max(0,e.hp)/mx,6);b.t.needsUpdate=true}b.s.visible=e.hp<mx&&e.hp>0}
+
 // ---------- loop
 const clock=new THREE.Clock();let wasIn=0;
 function loop(){let dt=Math.min(clock.getDelta(),.05);R.render(S,cam);requestAnimationFrame(loop);
  timeU.value+=dt;wtex.offset.x+=dt*.02;wtex.offset.y+=dt*.013;
  if(hitstop>0){hitstop-=dt;dt=0}
- step(dt);mpTick(dt);questTick();drawMM();cameraStep(dt);ui(dt);if(window._rn)window._rn.rotation.z+=dt}
+ step(dt);fxTick(dt);dayTick(dt);mpTick(dt);questTick();drawMM();cameraStep(dt);ui(dt);extra(dt);if(window._rn)window._rn.rotation.z+=dt}
 function step(dt){if(dt==0)return;
  if(msgT>0){msgT-=dt;if(msgT<=0)msg.textContent=''}
  for(const n of nodes)if(n.cd>0){n.cd-=dt;if(n.cd<=0)n.m.visible=true}
@@ -290,10 +332,10 @@ function step(dt){if(dt==0)return;
  const sp=(sprintBtn||keys.shift)&&l>.3&&P.st>1;let speed=(sp?11:6.5);if(!P.in&&H(P.x,P.z)<-1)speed*=.5;
  const s=Math.sin(camA),c=Math.cos(camA);
  if(P.roll>0){P.roll-=dt;P.x+=P.rx*16*dt;P.z+=P.rz*16*dt}
- else if(P.dash>0){P.dash-=dt;P.x+=P.dx*30*dt;P.z+=P.dz*30*dt}
- else if(l>.05){const wx=mx*c+my*s,wz=-mx*s+my*c;P.x+=wx*speed*dt;P.z+=wz*speed*dt;const ta=Math.atan2(wx,wz);let da=ta-P.a;da=Math.atan2(Math.sin(da),Math.cos(da));P.a+=da*Math.min(1,14*dt);if(sp){P.st-=18*dt;P.stT=.8}}
+ else if(P.dash>0){P.dash-=dt;P.x+=P.dx*30*dt;P.z+=P.dz*30*dt;fx(P.x,hero.g.position.y+1.5,P.z,0x7fe3ff,3,.5,.45,0)}
+ else if(l>.05){const wx=mx*c+my*s,wz=-mx*s+my*c;P.x+=wx*speed*dt;P.z+=wz*speed*dt;const ta=Math.atan2(wx,wz);let da=ta-P.a;da=Math.atan2(Math.sin(da),Math.cos(da));P.a+=da*Math.min(1,14*dt);if(sp){P.st-=18*dt;P.stT=.8;sprT=(sprT||0)-dt;if(sprT<=0){sprT=.07;fx(P.x-Math.sin(P.a)*.8,hero.g.position.y+.4,P.z-Math.cos(P.a)*.8,0xfff2c0,2,1,.4,.5)}}}
  if(P.atk>0)P.atk-=dt;if(P.comboT>0){P.comboT-=dt;if(P.comboT<=0)P.combo=0}
- P.stT-=dt;if(P.stT<=0&&!sp)P.st=Math.min(100,P.st+16*dt);P.st=Math.max(0,P.st);if(P.st<=0)sprintBtn=0;
+ P.stT-=dt;if(P.stT<=0&&!sp)P.st=Math.min(100,P.st+(P.food<20?6:16)*dt);P.st=Math.max(0,P.st);if(P.st<=0)sprintBtn=0;
  const act=sp||P.atk>0||P.roll>0;P.food=Math.max(0,P.food-(act?.7:.3)*dt);
  if(P.food<=0)P.hp-=2*dt;else if(P.food>50&&P.lastHit>3)P.hp=Math.min(100,P.hp+1.5*dt);
  if(P.in){P.x=Math.max(DX-32,Math.min(DX+32,P.x));P.z=Math.max(DZ-32,Math.min(DZ+32,P.z))}else{P.x=Math.max(-240,Math.min(240,P.x));P.z=Math.max(-240,Math.min(240,P.z))}
@@ -333,11 +375,21 @@ function cameraStep(dt){const y=hero.g.position.y,d=14,cp=Math.cos(camP),sp=Math
  sun.position.set(P.x+70,y+110,P.z+40);sun.target.position.set(P.x,y,P.z)}
 const bars={hp:$('hp').firstChild,fd:$('fd').firstChild,st:$('st').firstChild};
 function ui(dt){bars.hp.style.width=Math.max(0,P.hp)+'%';bars.fd.style.width=P.food+'%';bars.st.style.width=P.st+'%';
- $('inv').innerHTML='Wood '+inv.wood+' | Stone '+inv.stone+'<br>Herb '+inv.herb+' | Phal '+inv.fruit+'<br>Meat '+inv.meat+' (pakka '+inv.cooked+')<br>Hide '+inv.hide+' | Shard '+inv.shard+'<br>Rakshas/shikaar '+kills+(P.in&&!bossDead?'<br>BOSS '+Math.max(0,Math.ceil(boss.hp)):'');
+ $('inv').innerHTML='Fal '+inv.fruit+' | Jadi '+inv.herb+' | Lakdi '+inv.wood+'<br>Kaccha meat '+inv.meat+' | Pakka meat '+inv.cooked+'<br>Patthar '+inv.stone+' | Hide '+inv.hide+' | Shard '+inv.shard+(hasAstra?'<br>Agneyastra +60%':'')+'<br>'+(dayT<.55?'Din':dayT<.75?'Shaam':'Raat')+'<br>Rakshas/shikaar '+kills+(P.in&&!bossDead?'<br>BOSS '+Math.max(0,Math.ceil(boss.hp)):'');
  for(let i=dns.length-1;i>=0;i--){const n=dns[i];n.l-=dt*1.2;n.y+=dt*2;const v=new THREE.Vector3(n.x,n.y,n.z).project(cam);n.d.style.left=(v.x*.5+.5)*innerWidth+'px';n.d.style.top=(-v.y*.5+.5)*innerHeight+'px';n.d.style.opacity=Math.max(0,n.l);if(n.l<=0){n.d.remove();dns.splice(i,1)}}}
 if(demo){P.x=-8;P.z=34;camA=.25;
  if(/boss/.test(q)){P.in=1;P.x=DX;P.z=DZ-4;P.a=Math.PI}
  else{setTimeout(()=>{const a=ents.filter(e=>e.type=='rakshas').slice(0,2),b=ents.find(e=>e.type=='deer'),w=ents.find(e=>e.type=='wolf');a.forEach((e,i)=>{e.m.position.set(P.x+7+i*3,H(P.x+7,P.z-5),P.z-5);e.x=e.hx=e.m.position.x});b.m.position.set(P.x-8,H(P.x-8,P.z-4),P.z-4);w.m.position.set(P.x+3,H(P.x+3,P.z-12),P.z-12);P.a=1.2;doAttack();setTimeout(()=>{P.st=62;P.food=71;P.hp=84;dnum(a[0].m.position.x,a[0].m.position.y+3,a[0].m.position.z,9)},150)},100)}}
+
+function extra(dt){const t=ipText=promptText();ipEl.textContent=t||'';ipEl.style.display=t?'block':'none';
+ wEl.style.display=P.food<20?'block':'none';wEl.textContent=P.food<=0?'BHOOK KHATAM! HP ghat raha hai - khana khao':'BHOOK KAM! Khana khao (EAT)';
+ $('fd').style.boxShadow=P.food<20&&Math.floor(timeU.value*3)%2?'0 0 8px 2px #f44':'none';
+ astra.visible=!!found.ghar&&!hasAstra;astra.children[1].rotation.y+=dt*2;astra.children[1].position.y=2.6+Math.sin(timeU.value*2)*.2;
+ for(const e of ents)barTick(e);
+ if(eatT>0){eatT-=dt;eatRing.material.opacity=eatT;eatRing.position.set(P.x,hero.g.position.y+1+(1-eatT)*2.5,P.z);eatRing.scale.setScalar(1+(1-eatT))}else eatRing.material.opacity=0;
+ if(popT>0){popT-=dt;if(popT<=0)pop.style.opacity=0}
+ hero.arm.children[0].material.emissiveIntensity=1+Math.sin(timeU.value*6)*.3}
+let ipText='';
 if(/selftest/.test(q)){setTimeout(()=>{const out=[];try{
  guestMode=1;const n0=ents.length;const first=ents[0];
  onData({t:'e',l:[[first.id,first.type,10,10,5,1],[9999,'wolf',20,20,22,0]],dmg:{}},null);
