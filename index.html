@@ -57,7 +57,7 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 #vicGo,#vicRe{margin-top:12px;font-size:14px;padding:8px 16px;border-radius:12px;border:1.5px solid #ffd24a;background:#2a1a4a;color:#ffe9c9}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script></head><body>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script></head><body>
 <div id="bars"><div class="bar" id="hp"><i></i><b>HP</b></div><div class="bar" id="fd"><i></i><b>BHOOK</b></div><div class="bar" id="st"><i></i><b>STAMINA</b></div></div>
 <canvas id="mm" width="130" height="130"></canvas><div id="qp"></div><div id="mp"><button id="mpHost">Room banao</button><input id="mpCode" placeholder="code" maxlength="4" inputmode="numeric"><button id="mpJoin">Join</button><button id="mpLeave" style="display:none">Chhodo</button><span id="mps"></span></div><div id="inv"></div><div id="msg">Adhyay 1: Is badi duniya mein ghoomo. Purana ghar, nadi, bagh aur gufa dhundo.</div><div id="err"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -71,8 +71,16 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 <div id="flash"></div>
 <div id="bb"><b>KAALASUR</b><div class="bar"><i></i></div></div>
 <div id="vic"><div id="vicIn"><div style="font-size:12px;letter-spacing:3px;color:#ffd24a">YUGANT VIJAY</div><div style="font-size:26px;font-weight:bold;margin:6px 0">Dharti ke Maha-Yoddha!</div><div id="vicStats" style="font-size:14px;line-height:1.7"></div><div style="margin-top:6px;color:#ffd24a;font-weight:bold">Jai Shri Ram!</div><button id="vicGo">Aage khelo (free roam)</button> <button id="vicRe">Naya Safar</button></div></div>
+<script src="m0.js"></script>
+<script src="m1.js"></script>
+<script src="m2.js"></script>
+<script src="m3.js"></script>
+<script src="m4.js"></script>
+<script>try{const a=(window.MC||[]).join("").split("|");if(a.length==2)window.GLB64={hero:a[0],demon:a[1]}}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone as skClone} from 'three/addons/utils/SkeletonUtils.js';
 const $=id=>document.getElementById(id);
 window.onerror=(m,s,l)=>{if(ST)$('err').textContent='ERR '+m+' @'+l};
 const q=location.search,demo=/demo/.test(q),ST=/selftest/.test(q);
@@ -94,6 +102,12 @@ function toon(c,rim,o={}){const m=new THREE.MeshToonMaterial({color:c,gradientMa
 const T=(c,o)=>toon(c,0,o);
 const BK=new THREE.MeshBasicMaterial({color:0x111111,side:THREE.BackSide});
 function outl(m,s=1.07){const o=new THREE.Mesh(m.geometry,BK);o.scale.setScalar(s);m.add(o)}
+// ---- real 3D models (KayKit CC0, embedded) with procedural fallback
+const GLB={hero:null,demon:null};const corpses=[];
+function actMap(g){const m={};for(const c of g.animations||[])m[c.name]=c;return m}
+function playAct(mx,acts,name,once){if(!mx||!acts||!acts[name])return null;if(!once&&mx._cn==name)return mx._cur;const a=mx.clipAction(acts[name]);a.reset();if(once){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}a.play();if(mx._cur&&mx._cur!==a)mx._cur.crossFadeTo(a,.18,false);mx._cur=a;mx._cn=name;return a}
+function glbChar(key,targetH,tint){const src=GLB[key];if(!src)return null;const c=skClone(src.scene);const bb=new THREE.Box3().setFromObject(c);const sz=new THREE.Vector3();bb.getSize(sz);const sc=targetH/Math.max(sz.y,.01);c.scale.setScalar(sc);c.position.y=-bb.min.y*sc;const w=new THREE.Group();w.add(c);w.userData.inner=c;c.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.frustumCulled=false;if(tint&&o.material&&o.material.color){o.material=o.material.clone();o.material.color.lerp(new THREE.Color(tint),.35)}}});return w}
+async function loadGLBs(){if(!window.GLB64)return;const L=new GLTFLoader();const toB=u=>{const s=atob(u),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b.buffer};for(const k of['hero','demon']){try{GLB[k]=await Promise.race([new Promise((res,rej)=>L.parse(toB(GLB64[k]),'',res,rej)),new Promise((_,rej)=>setTimeout(()=>rej(new Error('glb timeout')),9000))])}catch(e){GLB[k]=null}}}
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const riverX=z=>Math.sin(z*.02)*40+30;
 function H(x,z){let h=Math.sin(x*.03)*Math.cos(z*.025)*2+Math.sin(x*.09+z*.07)*.6;
@@ -172,9 +186,10 @@ function mkHero(){const g=new THREE.Group();
  for(const sx of[-.62,.62]){const sp=new THREE.Mesh(new THREE.SphereGeometry(.28,8,8),T(0xe53935));sp.position.set(sx,2.35,0);sp.scale.y=.6;g.add(sp)}
  for(const sx of[-.25,.25]){const lw=new THREE.Mesh(new THREE.BoxGeometry(.34,.5,.34),T(0x8d3b1f));lw.position.set(sx,.25,0);g.add(lw)}
  const ht=new THREE.Mesh(new THREE.BoxGeometry(.14,.9,.05),T(0xe53935));ht.position.set(0,2.9,-.85);ht.rotation.x=.5;g.add(ht);
- g.traverse(o=>{if(o.isMesh)o.castShadow=true});S.add(g);return{g,hs,cape,arm,capeG,cp0:capeG.attributes.position.array.slice()}}
-const hero=mkHero();
-function mkDemon(s,skin,hc,cl){const d=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,2,8),toon(cl,1));b.position.y=1.2;d.add(b);outl(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.7,12,12),toon(skin,1));h.position.y=2.8;d.add(h);outl(h);
+ let glbM=null,mx=null,acts=null;if(GLB.hero){glbM=glbChar('hero',3.6,0);if(glbM){for(const ch of g.children)ch.visible=false;g.add(glbM);mx=new THREE.AnimationMixer(glbM.userData.inner);acts=actMap(GLB.hero);playAct(mx,acts,'Idle')}}
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});S.add(g);return{g,hs,cape,arm,capeG,cp0:capeG.attributes.position.array.slice(),glb:glbM?1:0,mx,acts}}
+const _lm=$('msg').textContent;$('msg').textContent='3D models load ho rahe...';await loadGLBs();if($('msg').textContent=='3D models load ho rahe...')$('msg').textContent=_lm;const hero=mkHero();
+function mkDemon(s,skin,hc,cl){if(GLB.demon){const w=glbChar('demon',3.5,cl);if(w){w.scale.setScalar(s);const mx=new THREE.AnimationMixer(w.userData.inner);w.userData.mx=mx;w.userData.acts=actMap(GLB.demon);playAct(mx,w.userData.acts,'Idle');return w}}const d=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,2,8),toon(cl,1));b.position.y=1.2;d.add(b);outl(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.7,12,12),toon(skin,1));h.position.y=2.8;d.add(h);outl(h);
  for(const sx of[-1,1]){const hn=new THREE.Mesh(new THREE.ConeGeometry(.2,1,5),T(0xffd24a));hn.position.set(sx*.45,3.5,0);hn.rotation.z=-sx*.4;d.add(hn);const e=new THREE.Mesh(new THREE.SphereGeometry(.15,8,8),new THREE.MeshBasicMaterial({color:0xff1744}));e.position.set(sx*.25,2.85,.6);d.add(e)}
  for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.25,.9,5),T(hc));c.position.set((i-2)*.25,3.45,-.1);d.add(c)}
  if(DT){for(const sx of[-1,1]){const sp=new THREE.Mesh(new THREE.ConeGeometry(.22,.8,5),T(hc));sp.position.set(sx*.85,2.3,0);sp.rotation.z=-sx*1.2;d.add(sp)}const sk=new THREE.Mesh(new THREE.BoxGeometry(.9,.7,.5),T(0x1a1a1a));sk.position.y=.5;d.add(sk)}
@@ -299,7 +314,7 @@ const cend=e=>{if(e.pointerId==cid){if(!cMoved&&Math.hypot(e.clientX-ox,e.client
 const dns=[];function dnum(x,y,z,t,c){const d=document.createElement('div');d.className='dn';d.textContent=t;if(c)d.style.color=c;document.body.appendChild(d);dns.push({d,x,y,z,l:1})}
 // ---------- actions
 function hurtPlayer(a){if(P.roll>0)return;if(P.guard){a*=.3;P.st=Math.max(0,P.st-6);beep(220,320,.08,'square',.1)}if(timeU.value-hurtSndT>.4){hurtSndT=timeU.value;sfx.hurt()}P.hp-=a;P.lastHit=0}
-function dealDamage(e,dmg,kx,kz,kb,by){if(by)e.by=by;e.hp-=dmg;e.hurt=.25;fx(e.m.position.x,e.m.position.y+2,e.m.position.z,0xffe27a,6,4,.35,2);e.m.position.x+=kx*kb;e.m.position.z+=kz*kb;e.x=e.m.position.x;e.z=e.m.position.z;dnum(e.x,e.m.position.y+3,e.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff');e.m.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive){o.material.emissive.setHex(0xffffff);o.material.emissiveIntensity=.9}});e.flashT=.15;if(e.type!='rakshas'&&e.type!='boss'&&e.type!='pishach')e.st=(e.type=='deer'||e.type=='bandar'||e.type=='mor')?'flee':'chase';
+function dealDamage(e,dmg,kx,kz,kb,by){if(by)e.by=by;e.hp-=dmg;e.hurt=.25;fx(e.m.position.x,e.m.position.y+2,e.m.position.z,0xffe27a,6,4,.35,2);e.m.position.x+=kx*kb;e.m.position.z+=kz*kb;e.x=e.m.position.x;e.z=e.m.position.z;dnum(e.x,e.m.position.y+3,e.z,Math.round(dmg),dmg>15?'#ffd24a':'#fff');e.m.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive){o.material.emissive.setHex(0xffffff);o.material.emissiveIntensity=.9}});e.flashT=.15;if(e.m.userData.mx)playAct(e.m.userData.mx,e.m.userData.acts,'Hit_A',1);if(e.type!='rakshas'&&e.type!='boss'&&e.type!='pishach')e.st=(e.type=='deer'||e.type=='bandar'||e.type=='mor')?'flee':'chase';
  if(e.hp<=0)die(e)}
 function lootFor(t){kills++;
  if(t=='rakshas'){inv.shard++;say('Rakshas haara! Spirit shard mila.')}
@@ -313,7 +328,7 @@ function lootFor(t){kills++;
  else if(t=='mor'){inv.shard++;say('Mor ka pankh mila! Spirit shard.')}
  else if(t=='kalasur'){inv.shard+=10;say('KAALASUR dhvast! Maha-yoddha tum ho! Jai Shri Ram!')}
  else{inv.meat+=t=='deer'?2:1;inv.hide++;if(t=='tiger'||t=='wolf')inv.shard++;say(t+' shikaar! Meat + hide mila.')}}
-function die(e){sfx.die();const DC={rakshas:0xb388ff,pishach:0x7e57c2,vetal:0x7e57c2,kalasur:0xff1744,boss:0xff1744,naag:0x7cb342,makr:0x33691e,mor:0x29b6f6};fx(e.m.position.x,e.m.position.y+1.5,e.m.position.z,DC[e.type]||0xfff2c0,(e.type=='kalasur'||e.type=='boss')?60:22,(e.type=='kalasur'||e.type=='boss')?8:4,1.1,4);if(e.type=='kalasur'||e.type=='boss'||e.type=='bhalu'||e.type=='tiger'){shake=Math.max(shake,.5);hitstop=Math.max(hitstop,.1)}S.remove(e.m);const i=ents.indexOf(e);if(i>=0)ents.splice(i,1);if(e.type=='rakshas'&&!e.night)setTimeout(spawnRak,6000);if(e.type=='pishach')nightKills++;if(e.type=='vetal')vetalKills++;if(e.type=='kalasur'){kalDead=1;bcast({t:'kd'})}
+function die(e){sfx.die();const DC={rakshas:0xb388ff,pishach:0x7e57c2,vetal:0x7e57c2,kalasur:0xff1744,boss:0xff1744,naag:0x7cb342,makr:0x33691e,mor:0x29b6f6};fx(e.m.position.x,e.m.position.y+1.5,e.m.position.z,DC[e.type]||0xfff2c0,(e.type=='kalasur'||e.type=='boss')?60:22,(e.type=='kalasur'||e.type=='boss')?8:4,1.1,4);if(e.type=='kalasur'||e.type=='boss'||e.type=='bhalu'||e.type=='tiger'){shake=Math.max(shake,.5);hitstop=Math.max(hitstop,.1)}if(e.m.userData.mx){playAct(e.m.userData.mx,e.m.userData.acts,'Death_A',1);corpses.push({m:e.m,mx:e.m.userData.mx,t:.9})}else S.remove(e.m);const i=ents.indexOf(e);if(i>=0)ents.splice(i,1);if(e.type=='rakshas'&&!e.night)setTimeout(spawnRak,6000);if(e.type=='pishach')nightKills++;if(e.type=='vetal')vetalKills++;if(e.type=='kalasur'){kalDead=1;bcast({t:'kd'})}
  if(e.type=='boss'){bossDead=true;bcast({t:'bd'})}
  if(e.by&&e.by!=myId){bcast({t:'k',to:e.by,type:e.type})}else lootFor(e.type)}
 function hurt(tg,a){if(tg.local)hurtPlayer(a);else pend[tg.id]=(pend[tg.id]||0)+a}
@@ -529,10 +544,11 @@ function step(dt){if(dt==0)return;
  // anim
  const t=timeU.value;hero.cape.rotation.x=.15+Math.sin(t*6)*.1+(l>.1?.35:0);hero.hs.forEach((h,i)=>{h.rotation.x+=Math.sin(t*5+i)*.004});
  hero.arm.rotation.x=P.atk>0?-1.8+(1-P.atk/P.atkT)*2.6:0;hero.arm.rotation.z=P.atk>0?(P.cur==1?-.8:.5):0;
+ if(hero.mx){hero.mx.update(dt);if(P.atk>0){if(!P._atkA){P._atkA=1;playAct(hero.mx,hero.acts,'1H_Melee_Attack_Slice_Diagonal',1)}}else{P._atkA=0;playAct(hero.mx,hero.acts,l>.05?'Running_A':'Idle')}}
  // enemies
  const players=[{local:1,x:P.x,z:P.z,zone:P.in}];for(const id in rem){const r=rem[id];if(r.init)players.push({id,x:r.x,z:r.z,zone:r.in})}
  for(const e of ents.slice()){if(e.flashT>0){e.flashT-=dt;if(e.flashT<=0)e.m.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive)o.material.emissive.setHex(0)})}const zone=e.type=='boss'?1:0,ip=zone==1;e.m.visible=(zone==(P.in?1:0));
-  if(guestMode){const k=Math.min(1,dt*8);if(e.tx!=null){e.m.position.x+=(e.tx-e.m.position.x)*k;e.m.position.z+=(e.tz-e.m.position.z)*k;e.m.rotation.y=e.try}e.m.position.y=ip?0:Math.max(H(e.m.position.x,e.m.position.z),-1.8);e.m.position.y+=Math.sin(timeU.value*3+e.id*1.7)*.05;continue}
+  if(guestMode){const k=Math.min(1,dt*8);if(e.tx!=null){e.m.position.x+=(e.tx-e.m.position.x)*k;e.m.position.z+=(e.tz-e.m.position.z)*k;e.m.rotation.y=e.try}e.m.position.y=ip?0:Math.max(H(e.m.position.x,e.m.position.z),-1.8);if(e.m.userData.mx)e.m.userData.mx.update(dt);e.m.position.y+=Math.sin(timeU.value*3+e.id*1.7)*.05;continue}
   let tg=null,bd=1e9;for(const p of players){if((p.zone?1:0)!=zone)continue;const dd=Math.hypot(p.x-e.m.position.x,p.z-e.m.position.z);if(dd<bd){bd=dd;tg=p}}
   if(!tg)continue;
   const dx=tg.x-e.m.position.x,dz=tg.z-e.m.position.z,d=bd||.01;e.t+=dt;if(e.hurt>0)e.hurt-=dt;
@@ -547,12 +563,14 @@ function step(dt){if(dt==0)return;
    if(aggro){e.st='chase';vx=dx/d;vz=dz/d;if(d<2.6&&!(e.hurt>0))hurt(tg,e.dmg*60*dt*(dayT>.75?1.35:1))}else{e.st='wander';wander(e,dt);vx=e.wvx||0;vz=e.wvz||0}}
   const spd=(e.spd||((T_=='deer'||T_=='bandar'||T_=='mor')?9:3))*((T_=='deer'||T_=='bandar'||T_=='mor')&&e.st!='flee'?.25:1)*(e.st=='wander'&&T_!='deer'&&T_!='bandar'&&T_!='mor'?.3:1)*(dayT>.75&&T_!='deer'&&T_!='bandar'&&T_!='mor'?1.25:1);
   if(vx||vz){e.m.position.x+=vx*spd*dt;e.m.position.z+=vz*spd*dt;if(T_!='rakshas'&&T_!='boss'&&T_!='pishach'&&T_!='vetal'&&T_!='kalasur')e.m.rotation.y=Math.atan2(vx,vz)}
+  if(e.m.userData.mx){e.m.userData.mx.update(dt);if(!(e.hurt>0))playAct(e.m.userData.mx,e.m.userData.acts,(vx||vz)?'Running_A':'Idle')}
   if(!ip){e.m.position.x=Math.max(-240,Math.min(240,e.m.position.x));e.m.position.z=Math.max(-240,Math.min(240,e.m.position.z))}
   e.m.position.y=ip?0:Math.max(H(e.m.position.x,e.m.position.z),-1.8);e.m.scale.y=(e.m.scale.x)*(e.hurt>0?.9:1);const ch=e.st=='chase'||e.st=='flee'||e.agg;e.m.rotation.x=ch?.18:0;e.m.position.y+=Math.sin(timeU.value*(ch?9:3)+e.id*1.7)*(ch?.09:.05)}
  // portal / cave
  if(!P.in){if(Math.hypot(P.x-cx,P.z-(cz+19))<6){P.in=1;P.x=DX;P.z=DZ+25;say(bossDead?'Dungeon khaali hai.':'Dungeon! Ravan-chhaya ko haraao.')}}
  else if(Math.hypot(P.x-DX,P.z-(DZ+28))<5){P.in=0;P.x=cx;P.z=cz+26}
  if(P.hp<=0){sfx.die();P.hp=100;P.food=Math.max(P.food,50);P.in=0;P.x=0;P.z=40;say('Tum haar gaye. Aaram karke dobara uthe!')}
+ for(let ci=corpses.length-1;ci>=0;ci--){const cp=corpses[ci];cp.t-=dt;cp.mx.update(dt);if(cp.t<=0){S.remove(cp.m);corpses.splice(ci,1)}}
  for(const f of fires)f.fl.scale.y=1+Math.sin(t*12)*.2;
  for(const m of mand){m.ring.rotation.z+=dt;m.ring.material.color.set(m.on?0xffd24a:0x66ccff)}
  if(trailT>0){trailT-=dt;trail.material.opacity=Math.max(0,trailT/.25)*.8;trail.position.set(P.x,y+1.6,P.z);trail.rotation.z=P.a-Math.PI/2+ (P.cur==1?.8:-.4)}else trail.material.opacity=0;
@@ -610,6 +628,7 @@ if(/selftest/.test(q)){setTimeout(()=>{const out=[];try{
  inv.cooked=inv.fruit=inv.herb=inv.meat=0;eat();out.push('eatEmpty-ok');
  out.push('errHidden '+(getComputedStyle($('err')).display=='none')+' reBtn '+!!$('bRe'));
  P.in=0;P.x=11;P.z=12;P.hp=100;P.st=100;P.rest=0;inv.meat=0;inv.herb=2;inv.fruit=1;interact();out.push('aushCraft '+(inv.aush==1));P.hp=50;eat();out.push('aushEat '+(P.hp==100));
+ out.push('glb '+(GLB.hero?1:0)+'/'+(GLB.demon?1:0)+' heroGlb '+(hero.glb?1:0)+' demGlb '+(ents.some(e=>e.m.userData.mx)?1:0)+' fallbackOk '+(glbChar('zzz',2,0)===null?1:0));
  const df=ents.find(e=>e.type=='mor')||ents[0];if(df){dealDamage(df,1,0,0,0,null);out.push('flash '+(df.flashT>0));
  adh=9;kalDead=0;kalSpawned=0;inv.kamal=3;P.x=TX;P.z=TZ;P.in=0;interact();out.push('storm '+(stormT>0)+' kal2 '+kalSpawned);
  const k2=ents.find(e=>e.type=='kalasur');if(k2){dealDamage(k2,9999,0,0,0,null)}questTick();out.push('adh10b-'+(adh==10)+' bb '+!!$('bb'));
