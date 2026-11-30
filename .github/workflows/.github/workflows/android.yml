@@ -1,0 +1,69 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      GV: "4.3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and export templates
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_export_templates.tpz
+          unzip -q Godot_v${GV}-stable_linux.x86_64.zip
+          sudo mv Godot_v${GV}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GV}.stable
+          unzip -q Godot_v${GV}-stable_export_templates.tpz
+          mv templates/* ~/.local/share/godot/export_templates/${GV}.stable/
+          godot --version
+      - name: Android SDK pieces
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" "platform-tools"
+      - name: Debug keystore and editor settings
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore $HOME/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.tres editor_settings-4.3.tres; do
+          cat > ~/.config/godot/$f <<EOS
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOS
+          done
+          cat ~/.config/godot/editor_settings-4.3.tres
+      - name: Import and export APK
+        run: |
+          mkdir -p build
+          godot --headless --path godot/godot --import || true
+          godot --headless --path godot/godot --export-debug "Android" "$GITHUB_WORKSPACE/build/dharti.apk"
+          ls -la build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dharti-apk
+          path: build/dharti.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete apk-latest --cleanup-tag -y || true
+          gh release create apk-latest build/dharti.apk --title "Dharti ke Yoddha APK (latest)" --notes "Godot build ${{ github.sha }}"
