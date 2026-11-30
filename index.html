@@ -1,0 +1,51 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Dharti ke Yoddha v0.2</title><style>html,body{margin:0;background:#1a0f05;overflow:hidden;touch-action:none}canvas{display:block}</style></head><body><canvas id=c></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');function rs(){c.width=innerWidth;c.height=innerHeight}rs();onresize=rs;
+const W=3000,H=3000;let p={x:1500,y:1500,hp:100,sp:3.2,atk:0,score:0,dir:[1,0]};
+let en=[],trees=[],shrines=[],boss=null,won=false,started=/demo/.test(location.search),msg='',msgT=0;const Q=['Adhyay 1: Andhkaar chha gaya hai. Chhah mandir jalao.','Pehla deep jala! Rakshas ghabra gaye.','Do deep roshan. Shakti badh rahi hai.','Teen mandir jage. Aage badho, yodha!','Chaar deep. Ravan-chhaya ko khabar lag gayi.','Paanch deep! Bas ek mandir aur.','Chhah deep jale! Ravan-chhaya aa raha hai. Ladai karo!','Vijay! Dharti ko Ravan-chhaya se mukti mili. Jai Shri Ram!'];function say(t){msg=t;msgT=300}say(Q[0]);const R=Math.random;
+for(let i=0;i<120;i++)trees.push([R()*W,R()*H]);
+for(let i=0;i<6;i++)shrines.push({x:300+R()*2400,y:300+R()*2400,on:false});
+function spawn(){let a=R()*6.28;en.push({x:p.x+Math.cos(a)*600,y:p.y+Math.sin(a)*600,hp:30})}
+for(let i=0;i<12;i++)spawn();
+let j={a:false,sx:0,sy:0,dx:0,dy:0},keys={};
+onkeydown=e=>{keys[e.key]=1;started=true};onkeyup=e=>keys[e.key]=0;
+c.ontouchstart=e=>{if(!started){started=true;return}for(const t of e.changedTouches){if(t.clientX>innerWidth*.6){p.atk=12}else{j.a=true;j.sx=t.clientX;j.sy=t.clientY;j.dx=j.dy=0}}};
+c.ontouchmove=e=>{for(const t of e.changedTouches)if(j.a&&t.clientX<innerWidth*.6){j.dx=t.clientX-j.sx;j.dy=t.clientY-j.sy}};
+c.ontouchend=e=>{j.a=false;j.dx=j.dy=0};
+function step(){if(!started||won)return;if(/demo/.test(location.search)){if(!window.dd){window.dd=1;en.slice(0,3).forEach((e,i)=>{e.x=p.x+70+i*60;e.y=p.y+(i-1)*50});boss={x:p.x-160,y:p.y-60,hp:200};p.atk=60}keys.d=0;keys.s=0;keys.s=(Date.now()%4000<2000);if(0&&en.some(e=>Math.hypot(p.x-e.x,p.y-e.y)<80))p.atk=12}let mx=(keys.d?1:0)-(keys.a?1:0),my=(keys.s?1:0)-(keys.w?1:0);
+if(j.a){let l=Math.hypot(j.dx,j.dy);if(l>10){mx=j.dx/Math.max(l,50);my=j.dy/Math.max(l,50)}}
+let m=Math.hypot(mx,my);if(m>0){p.dir=[mx/m,my/m];p.x=Math.min(W,Math.max(0,p.x+mx*p.sp/Math.max(1,m)));p.y=Math.min(H,Math.max(0,p.y+my*p.sp/Math.max(1,m)))}
+if(keys[' ']&&!p.atk)p.atk=12;
+for(const e of en){let d=Math.hypot(p.x-e.x,p.y-e.y);e.x+=(p.x-e.x)/d*1.1;e.y+=(p.y-e.y)/d*1.1;
+if(d<22)p.hp-=.15;
+if(p.atk>8&&d<70){e.hp-=4;e.x-=(p.x-e.x)/d*-6}}
+let n=en.length;en=en.filter(e=>e.hp>0);p.score+=(n-en.length)*10;while(en.length<12)spawn();
+if(p.atk>0)p.atk--;for(const s of shrines)if(!s.on&&Math.hypot(p.x-s.x,p.y-s.y)<40){s.on=true;p.hp=Math.min(100,p.hp+40);p.score+=50;let k=shrines.filter(q=>q.on).length;say(Q[k]);if(k==6)boss={x:p.x+500,y:p.y,hp:300}}
+if(boss){let d=Math.hypot(p.x-boss.x,p.y-boss.y);boss.x+=(p.x-boss.x)/d*1.4;boss.y+=(p.y-boss.y)/d*1.4;if(d<40)p.hp-=.4;if(p.atk>8&&d<90)boss.hp-=3;if(boss.hp<=0){boss=null;won=true;say(Q[7]);msgT=99999}}
+if(p.hp<=0){p.hp=100;p.x=1500;p.y=1500;p.score=0}}
+function anime(X,Y,z,skin,hair,cloth,eye,demon){x.save();x.translate(X,Y);x.scale(z,z);
+x.fillStyle='#0004';x.beginPath();x.ellipse(0,26,16,6,0,0,7);x.fill();
+x.fillStyle=cloth;x.beginPath();x.moveTo(-11,6);x.lineTo(11,6);x.lineTo(14,26);x.lineTo(-14,26);x.fill();
+x.fillStyle=demon?'#ffd24a':'#fff';x.fillRect(-11,6,22,4);
+x.fillStyle=hair;x.beginPath();x.moveTo(-17,-6);x.lineTo(-19,-22);x.lineTo(-9,-16);x.lineTo(-8,-30);x.lineTo(0,-19);x.lineTo(8,-30);x.lineTo(9,-16);x.lineTo(19,-22);x.lineTo(17,-6);x.fill();
+x.fillStyle=skin;x.beginPath();x.ellipse(0,-4,14,15,0,0,7);x.fill();
+x.fillStyle=hair;x.beginPath();x.moveTo(-14,-6);x.lineTo(-7,-17);x.lineTo(-2,-8);x.lineTo(4,-17);x.lineTo(14,-6);x.lineTo(14,-14);x.lineTo(0,-22);x.lineTo(-14,-14);x.fill();
+for(const sx of[-6,6]){x.fillStyle='#fff';x.beginPath();x.ellipse(sx,-1,4.5,6,0,0,7);x.fill();x.fillStyle=eye;x.beginPath();x.ellipse(sx,0,3.2,5,0,0,7);x.fill();x.fillStyle='#000';x.beginPath();x.ellipse(sx,0,1.5,3,0,0,7);x.fill();x.fillStyle='#fff';x.fillRect(sx-2,-4,2,2)}
+if(demon){x.fillStyle='#ffe';x.fillRect(-4,8,2,4);x.fillRect(2,8,2,4);x.fillStyle='#ffd24a';x.beginPath();x.moveTo(-12,-14);x.lineTo(-16,-30);x.lineTo(-5,-18);x.fill();x.beginPath();x.moveTo(12,-14);x.lineTo(16,-30);x.lineTo(5,-18);x.fill()}
+else{x.fillStyle='#e53935';x.fillRect(-14,-12,28,3)}
+x.restore()}
+function draw(){const cx=p.x-c.width/2,cy=p.y-c.height/2;x.fillStyle='#3b5d2a';x.fillRect(0,0,c.width,c.height);
+x.strokeStyle='#4a7034';for(let i=0;i<=W;i+=100){x.beginPath();x.moveTo(i-cx,-cy);x.lineTo(i-cx,H-cy);x.stroke();x.beginPath();x.moveTo(-cx,i-cy);x.lineTo(W-cx,i-cy);x.stroke()}
+for(const t of trees){x.fillStyle='#1f3d16';x.beginPath();x.arc(t[0]-cx,t[1]-cy,22,0,7);x.fill()}
+for(const s of shrines){x.fillStyle=s.on?'#ffd24a':'#c96a1b';x.fillRect(s.x-cx-14,s.y-cy-14,28,28);x.fillStyle='#fff';x.fillText('Mandir',s.x-cx-18,s.y-cy-20)}
+for(const e of en){anime(e.x-cx,e.y-cy,.9,'#b39ddb','#311b92','#4a148c','#ff1744',1)}
+if(boss){anime(boss.x-cx,boss.y-cy,2.4,'#ef9a9a','#b71c1c','#212121','#ffea00',1);x.fillStyle='#000a';x.fillRect(boss.x-cx-40,boss.y-cy+78,80,8);x.fillStyle='#e53935';x.fillRect(boss.x-cx-40,boss.y-cy+78,80*boss.hp/300,8)}
+anime(c.width/2,c.height/2,1,'#ffcc99','#1a1a2e','#ff9933','#29b6f6',0);
+if(p.atk){x.strokeStyle='#ffe066';x.lineWidth=4;x.beginPath();x.arc(c.width/2,c.height/2,50,0,7);x.stroke();x.lineWidth=1}
+x.fillStyle='#000a';x.fillRect(10,10,160,16);x.fillStyle='#e53935';x.fillRect(10,10,1.6*p.hp,16);
+x.fillStyle='#fff';x.font='16px sans-serif';x.fillText('Score '+p.score+'  Mandir '+shrines.filter(s=>s.on).length+'/6',10,46);if(msgT>0){msgT--;x.fillStyle='#000b';x.fillRect(0,c.height*.12,c.width,40);x.fillStyle='#ffd24a';x.font='bold 17px sans-serif';x.fillText(msg,12,c.height*.12+26)}
+if(!started){x.fillStyle='#000d';x.fillRect(0,0,c.width,c.height);x.fillStyle='#ffd24a';x.font='bold 26px sans-serif';x.fillText('Dharti ke Yoddha',30,c.height/2-30);x.font='16px sans-serif';x.fillStyle='#fff';x.fillText('Ravan-chhaya ne andhkaar failaya hai.',30,c.height/2+4);x.fillText('Chhah mandir jalao aur use haraao.',30,c.height/2+28);x.fillText('Shuru karne ke liye tap karo',30,c.height/2+64)}
+x.font='16px sans-serif';x.fillStyle='#fff';x.fillText('Left: move   Right: attack (WASD+Space)',10,c.height-12)}
+(function L(){step();draw();requestAnimationFrame(L)})();
+</script></body></html>
