@@ -36,7 +36,8 @@ jobs:
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" "platform-tools"
       - name: Debug keystore and editor settings
         run: |
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore $HOME/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          base64 -d godot/debug.keystore.b64 > $HOME/debug.keystore
+          keytool -list -keystore $HOME/debug.keystore -storepass android | head -5
           mkdir -p ~/.config/godot
           for f in editor_settings-4.tres editor_settings-4.3.tres; do
           cat > ~/.config/godot/$f <<EOS
