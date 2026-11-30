@@ -12,10 +12,16 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 #joy{position:fixed;left:26px;bottom:34px;width:120px;height:120px;border-radius:50%;background:#ffffff30;border:2px solid #fff5;touch-action:none}
 #knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#ffffffbb}
 .dn{position:fixed;color:#fff;font-weight:bold;font-size:20px;text-shadow:0 0 4px #000,0 0 6px #f00;pointer-events:none;transform:translate(-50%,-50%)}
+#mm{position:fixed;top:72px;left:10px;width:130px;height:130px;border-radius:50%;border:2px solid #ffd24a;background:#0008;pointer-events:none}
+#qp{position:fixed;top:208px;left:10px;width:200px;color:#fff;font-size:11px;text-shadow:0 0 3px #000;pointer-events:none;line-height:1.35}
+#mp{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+#mp button,#mp input{font-size:12px;padding:5px 8px;border-radius:10px;border:1px solid #fff9;background:#2a1a4acc;color:#fff;width:auto}
+#mp input{width:70px;text-align:center}#mps{color:#9ef;font-size:11px;text-shadow:0 0 3px #000}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script></head><body>
 <div id="bars"><div class="bar" id="hp"><i></i><b>HP</b></div><div class="bar" id="fd"><i></i><b>BHOOK</b></div><div class="bar" id="st"><i></i><b>STAMINA</b></div></div>
-<div id="inv"></div><div id="msg">Adhyay 1: Is badi duniya mein ghoomo. Purana ghar, nadi, bagh aur gufa dhundo.</div><div id="err"></div>
+<canvas id="mm" width="130" height="130"></canvas><div id="qp"></div><div id="mp"><button id="mpHost">Room banao</button><input id="mpCode" placeholder="code" maxlength="4" inputmode="numeric"><button id="mpJoin">Join</button><span id="mps"></span></div><div id="inv"></div><div id="msg">Adhyay 1: Is badi duniya mein ghoomo. Purana ghar, nadi, bagh aur gufa dhundo.</div><div id="err"></div>
 <div id="joy"><div id="knob"></div></div>
 <div class="btn" id="bA" style="right:24px;bottom:34px;width:92px;height:92px;font-size:14px">ATTACK</div>
 <div class="btn" id="bD" style="right:126px;bottom:40px;width:62px;height:62px">DASH</div>
@@ -195,12 +201,66 @@ function interact(){if(P.in)return;const f=fires.find(f=>Math.hypot(f.x-P.x,f.z-
  if(inv.wood>=5&&inv.stone>=2){inv.wood-=5;inv.stone-=2;const g=new THREE.Group();const fl=new THREE.Mesh(new THREE.ConeGeometry(.6,1.6,6),new THREE.MeshBasicMaterial({color:0xff8a00}));fl.position.y=1;const lg=new THREE.Mesh(new THREE.CylinderGeometry(.9,1,.4,8),T(0x555555));g.add(fl,lg);const l=new THREE.PointLight(0xff8a00,30,22);l.position.y=2;g.add(l);const x=P.x+Math.sin(P.a)*3,z=P.z+Math.cos(P.a)*3;g.position.set(x,H(x,z),z);S.add(g);fires.push({x,z,fl});say('Campfire bana! Paas jaake INTERACT: meat pakao ya aaram karo.');return}
  say('Yahan kuch nahi. Campfire ke liye 5 wood + 2 stone chahiye.')}
 function eat(){if(inv.cooked>0){inv.cooked--;P.food=Math.min(100,P.food+45);P.hp=Math.min(100,P.hp+10);say('Pakka meat khaya.')}else if(inv.fruit>0){inv.fruit--;P.food=Math.min(100,P.food+20);say('Phal khaya.')}else if(inv.herb>0){inv.herb--;P.hp=Math.min(100,P.hp+30);say('Jadi-booti se HP badha.')}else if(inv.meat>0){inv.meat--;P.food=Math.min(100,P.food+15);P.hp-=5;say('Kaccha meat! Pakao pehle.')}else say('Khane ko kuch nahi.')}
+
+// ---------- cave guardians + runes
+for(let i=0;i<2;i++){const m=mkDemon(1.7,0x9aa0aa,0x444444,0x3a3f4a);addEnt('rakshas',m,45,cx+(i?-12:12),cz+26,{dmg:.2,spd:4,guard:1})}
+{const rn=new THREE.Mesh(new THREE.TorusGeometry(6,.15,6,32),new THREE.MeshBasicMaterial({color:0x64ffda}));rn.rotation.x=Math.PI/2;rn.position.set(cx,H(cx,cz+22)+.4,cz+22);S.add(rn);window._rn=rn}
+// ---------- quests
+const QL=[{k:'ghar',t:'Purana Ghar dhundo',x:0,z:10,r:16,say:'Purana Ghar: yahan kabhi ek rishi rehte the. Deewaron par likhi runes ab bhi chamakti hain.'},
+ {k:'nadi',t:'Nadi ke kinare jao',x:null,z:0,r:7,say:'Nadi: paani mein ek purani kahani behti hai. Aage badho.'},
+ {k:'bagh',t:'Sundar Bagh dhundo',x:30,z:30,r:13,say:'Bagh: phoolon ki khushboo se thakaan door ho gayi.'},
+ {k:'gufa',t:'Gufa ke paas jao',x:cx,z:cz+20,r:12,say:'Gufa: andar se ek bhaari saans sunai de rahi hai... rakshas pehredaar khade hain.'}];
+const found={};let adh=1;
+function questTick(){if(adh==1){for(const q of QL){if(found[q.k])continue;const d=q.x==null?Math.abs(P.x-riverX(P.z)):Math.hypot(P.x-q.x,P.z-q.z);if(!P.in&&d<q.r){found[q.k]=1;inv.shard++;say(q.say);}}
+  if(QL.every(q=>found[q.k])){adh=2;setTimeout(()=>say('Adhyay 1 poora! Adhyay 2: chaar mandir roshan karo, phir gufa mein Ravan-chhaya ko haraao.'),4500)}}
+ else if(adh==2&&mand.every(m=>m.on)){adh=3;say('Chaaron mandir jage! Ab gufa ke andar jao.')}
+ else if(adh<4&&bossDead){adh=4;say('Adhyay 2 poora! Dharti surakshit hai. Jai Shri Ram!')}
+ let s='<b style="color:#ffd24a">'+(adh==1?'Adhyay 1: Is badi duniya mein ghoomo':adh==2?'Adhyay 2: Chaar mandir':adh==3?'Adhyay 2: Ravan-chhaya':'Poora!')+'</b><br>';
+ if(adh==1)s+=QL.map(q=>(found[q.k]?'[x] ':'[ ] ')+q.t).join('<br>');else s+='Mandir '+mand.filter(m=>m.on).length+'/4 | Boss '+(bossDead?'haara':'baaki');
+ $('qp').innerHTML=s}
+// ---------- minimap
+const mmC=$('mm'),mx_=mmC.getContext('2d'),mmBase=document.createElement('canvas');mmBase.width=mmBase.height=130;
+{const b=mmBase.getContext('2d'),id=b.createImageData(130,130);for(let j=0;j<130;j++)for(let i=0;i<130;i++){const x=(i/130-.5)*500,z=(j/130-.5)*500,h=H(x,z);let c=[70,140,70];if(h<-1)c=[40,120,200];else if(h>16)c=[240,240,240];else if(h>9)c=[125,116,104];const o=(j*130+i)*4;id.data.set([...c,255],o)}b.putImageData(id,0,0)}
+const w2m=(x,z)=>[(x/500+.5)*130,(z/500+.5)*130];
+function drawMM(){const c=mx_;c.save();c.clearRect(0,0,130,130);c.beginPath();c.arc(65,65,64,0,6.3);c.clip();c.drawImage(mmBase,0,0);
+ const dot=(x,z,col,r)=>{const[a,b]=w2m(x,z);c.fillStyle=col;c.beginPath();c.arc(a,b,r,0,6.3);c.fill()};
+ dot(0,10,'#8d5a2b',3.5);dot(30,30,'#ff4081',3.5);dot(cx,cz+18,'#b388ff',3.5);for(const m of mand)dot(m.x,m.z,m.on?'#ffd24a':'#66ccff',3);
+ if(adh==1){const q=QL.find(q=>!found[q.k]);if(q){const x=q.x==null?riverX(P.z):q.x,z=q.x==null?P.z:q.z;const[a,b]=w2m(x,z);c.strokeStyle='#ffee00';c.lineWidth=2;c.beginPath();c.arc(a,b,6+Math.sin(timeU.value*4)*1.5,0,6.3);c.stroke()}}
+ else if(adh==3){const[a,b]=w2m(cx,cz+18);c.strokeStyle='#ff1744';c.lineWidth=2;c.beginPath();c.arc(a,b,7,0,6.3);c.stroke()}
+ for(const r of Object.values(rem))dot(r.x,r.z,'#00e5ff',3);
+ if(!P.in){const[a,b]=w2m(P.x,P.z);c.save();c.translate(a,b);c.rotate(-P.a+Math.PI);c.fillStyle='#fff';c.strokeStyle='#000';c.beginPath();c.moveTo(0,-5);c.lineTo(4,4);c.lineTo(-4,4);c.closePath();c.fill();c.stroke();c.restore()}
+ c.restore()}
+// ---------- multiplayer (P2P via PeerJS public broker)
+const rem={};let peer=null,conns=[],isHost=false,myId='',myName='Yoddha'+Math.floor(Math.random()*90+10),mpOn=0,lastSend=0;
+const mps=$('mps');
+function nameTag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 26px sans-serif';x.fillStyle='#0009';x.fillRect(0,0,256,64);x.fillStyle='#fff';x.textAlign='center';x.fillText(name,128,30);x.fillStyle='#600';x.fillRect(28,42,200,10);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.scale.set(5,1.25,1);s.position.y=5;s.renderOrder=9;return{s,c,x,t}}
+function ensureRem(id,n){if(rem[id])return rem[id];const h=mkHero();const tg=nameTag(n);h.g.add(tg.s);rem[id]={h,tg,n,x:0,z:0,a:0,hp:100,in:0,tx:0,tz:0,ta:0};return rem[id]}
+function setHp(r){const x=r.tg.x;x.clearRect(0,36,256,28);x.fillStyle='#300';x.fillRect(28,42,200,10);x.fillStyle='#e53935';x.fillRect(28,42,200*Math.max(0,r.hp)/100,10);r.tg.t.needsUpdate=true}
+function applyState(m){if(m.id==myId)return;const r=ensureRem(m.id,m.n);r.tx=m.x;r.tz=m.z;r.ta=m.a;r.in=m.in;if(r.hp!=m.hp){r.hp=m.hp;setHp(r)}if(!r.init){r.x=m.x;r.z=m.z;r.init=1;say(m.n+' juda!')}}
+function onData(d,from){if(d.t=='s'){applyState(d);if(isHost)for(const c of conns)if(c!==from&&c.open)c.send(d)}
+ else if(d.t=='bye'){const r=rem[d.id];if(r){S.remove(r.h.g);delete rem[d.id];say(r.n+' chala gaya')}}}
+function wire(c){conns.push(c);c.on('data',d=>{c._pid=d.id||c._pid;onData(d,c)});c.on('close',()=>{conns=conns.filter(x=>x!==c);if(c._pid&&rem[c._pid]){S.remove(rem[c._pid].h.g);delete rem[c._pid]}mps.textContent=(isHost?'Host ':'')+'Room: '+conns.length+' dost'});c.on('open',()=>{mps.textContent=(isHost?'Host ':'')+'Room: '+conns.length+' dost'})}
+function startMP(host,code){if(!window.Peer){mps.textContent='Online nahi: single-player';return}
+ isHost=host;mps.textContent='Connect ho raha...';const tmo=setTimeout(()=>{if(!mpOn){mps.textContent='Connect nahi hua. Single-player chalu hai.';try{peer&&peer.destroy()}catch(e){}}},12000);
+ const id=host?'dky'+code:'dkyp'+Math.floor(Math.random()*1e9);
+ try{peer=new Peer(id)}catch(e){mps.textContent='Single-player';return}
+ myId=id;
+ peer.on('error',e=>{mps.textContent=e.type=='unavailable-id'?'Code busy, dobara try karo':'Error: '+e.type+'. Single-player.'});
+ peer.on('open',()=>{clearTimeout(tmo);mpOn=1;if(host){mps.textContent='Room code: '+code+' (dost ko batao)';peer.on('connection',c=>wire(c))}
+  else{const c=peer.connect('dky'+code,{reliable:false});c.on('open',()=>{wire(c);mps.textContent='Room '+code+' mein ho'});}})}
+$('mpHost').onclick=()=>{if(mpOn)return;startMP(true,String(Math.floor(1000+Math.random()*9000)))};
+$('mpJoin').onclick=()=>{const c=$('mpCode').value.trim();if(mpOn||c.length<4)return;startMP(false,c)};
+function mpTick(dt){if(!mpOn)return;lastSend-=dt;if(lastSend<=0&&conns.length){lastSend=.1;const d={t:'s',id:myId,n:myName,x:P.x,z:P.z,a:P.a,hp:Math.round(P.hp),in:P.in};for(const c of conns)if(c.open)c.send(d)}
+ for(const r of Object.values(rem)){const k=Math.min(1,dt*10);r.x+=(r.tx-r.x)*k;r.z+=(r.tz-r.z)*k;let da=r.ta-r.a;da=Math.atan2(Math.sin(da),Math.cos(da));r.a+=da*k;
+  const y=r.in?0:Math.max(H(r.x,r.z),-1.8);r.h.g.position.set(r.x,y,r.z);r.h.g.rotation.y=r.a;r.h.g.visible=true}}
+addEventListener('beforeunload',()=>{for(const c of conns)try{c.send({t:'bye',id:myId})}catch(e){}});
+
 // ---------- loop
 const clock=new THREE.Clock();let wasIn=0;
 function loop(){let dt=Math.min(clock.getDelta(),.05);R.render(S,cam);requestAnimationFrame(loop);
  timeU.value+=dt;wtex.offset.x+=dt*.02;wtex.offset.y+=dt*.013;
  if(hitstop>0){hitstop-=dt;dt=0}
- step(dt);cameraStep(dt);ui(dt)}
+ step(dt);mpTick(dt);questTick();drawMM();cameraStep(dt);ui(dt);if(window._rn)window._rn.rotation.z+=dt}
 function step(dt){if(dt==0)return;
  if(msgT>0){msgT-=dt;if(msgT<=0)msg.textContent=''}
  for(const n of nodes)if(n.cd>0){n.cd-=dt;if(n.cd<=0)n.m.visible=true}
