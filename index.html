@@ -69,6 +69,41 @@ joy.addEventListener('touchstart',e=>{jt=e.changedTouches[0].identifier;e.preven
 joy.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier==jt){const r=joy.getBoundingClientRect();let dx=t.clientX-r.left-55,dy=t.clientY-r.top-55;const l=Math.hypot(dx,dy);if(l>45){dx*=45/l;dy*=45/l}inp.x=dx/45;inp.y=dy/45;knob.style.left=35+dx+'px';knob.style.top=35+dy+'px'}e.preventDefault()},{passive:false});
 joy.addEventListener('touchend',()=>{inp.x=inp.y=0;jt=null;knob.style.left=knob.style.top='35px'});
 document.getElementById('atk').addEventListener('touchstart',e=>{P.sw=15;e.preventDefault()},{passive:false});
+
+// ---- enemies, dungeon, boss ----
+function mkDemon(sc,skin,hairc,cloth){const d=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,2,8),M(cloth));b.position.y=1.2;const h=new THREE.Mesh(new THREE.SphereGeometry(.7,12,12),M(skin));h.position.y=2.8;d.add(b,h);
+for(const sx of[-1,1]){const hn=new THREE.Mesh(new THREE.ConeGeometry(.2,1,5),M(0xffd24a));hn.position.set(sx*.45,3.5,0);hn.rotation.z=-sx*.4;d.add(hn);const e=new THREE.Mesh(new THREE.SphereGeometry(.15,8,8),new THREE.MeshBasicMaterial({color:0xff1744}));e.position.set(sx*.25,2.85,.6);d.add(e)}
+for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.25,.9,5),M(hairc));c.position.set((i-2)*.25,3.45,-.1);d.add(c)}d.scale.setScalar(sc);return d}
+const enemies=[];let kills=0,hp=100,bossDead=false,boss=null;
+function spawnE(){let x,z,h,t=0;do{x=(Math.random()-.5)*440;z=(Math.random()-.5)*440;h=H(x,z);t++}while((h<0||h>9||Math.hypot(x-P.x,z-P.z)<40)&&t<50);
+ const m=mkDemon(1,0xb39ddb,0x311b92,0x4a148c);m.position.set(x,h,z);S.add(m);enemies.push({m,hp:10})}
+for(let i=0;i<16;i++)spawnE();
+// dungeon room off-map
+const DX=600,DZ=600;const room=new THREE.Group();
+const fl=new THREE.Mesh(new THREE.BoxGeometry(70,1,70),M(0x2b2b33));fl.position.set(DX,-.5,DZ);room.add(fl);
+for(const [x,z,w,d] of [[0,-35,70,2],[0,35,70,2],[-35,0,2,70],[35,0,2,70]]){const w_=new THREE.Mesh(new THREE.BoxGeometry(w,14,d),M(0x444455));w_.position.set(DX+x,7,DZ+z);room.add(w_)}
+for(let i=0;i<8;i++){const a=i/8*6.28,p=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,12,8),M(0x666677));p.position.set(DX+Math.cos(a)*22,6,DZ+Math.sin(a)*22);room.add(p);const l=new THREE.PointLight(0xff7a00,25,28);l.position.set(DX+Math.cos(a)*20,9,DZ+Math.sin(a)*20);room.add(l)}
+const portal=new THREE.Mesh(new THREE.TorusGeometry(3,.4,8,24),new THREE.MeshBasicMaterial({color:0x66ccff}));portal.position.set(DX,4,DZ+28);room.add(portal);
+S.add(room);
+boss=mkDemon(3.2,0xef9a9a,0xb71c1c,0x212121);boss.position.set(DX,0,DZ-15);S.add(boss);let bossHp=120;
+const hpEl=document.getElementById('hud');
+function say(t){msg.textContent=t}
+function dmgStep(){
+ const inD=P.in;
+ for(const e of enemies){const dx=P.x-e.m.position.x,dz=P.z-e.m.position.z,d=Math.hypot(dx,dz);if(inD){e.m.visible=false;continue}e.m.visible=true;
+  if(d<45){e.m.position.x+=dx/d*.2;e.m.position.z+=dz/d*.2;e.m.rotation.y=Math.atan2(dx,dz)}
+  e.m.position.y=Math.max(H(e.m.position.x,e.m.position.z),-1.8);
+  if(d<2.2)hp-=.12;
+  if(P.sw>6&&d<5.5&&e.hp>0){e.hp-=.7;e.m.position.x-=dx/d*.6;e.m.position.z-=dz/d*.6;if(e.hp<=0){S.remove(e.m);kills++;say('Rakshas haara! Total: '+kills);setTimeout(spawnE,4000)}}}
+ for(let i=enemies.length-1;i>=0;i--)if(enemies[i].hp<=0)enemies.splice(i,1);
+ if(inD&&!bossDead){const dx=P.x-boss.position.x,dz=P.z-boss.position.z,d=Math.hypot(dx,dz);boss.position.x+=dx/d*.15;boss.position.z+=dz/d*.15;boss.rotation.y=Math.atan2(dx,dz);
+  if(d<6)hp-=.3;if(P.sw>6&&d<7){bossHp-=.6;boss.position.x-=dx/d*.3;boss.position.z-=dz/d*.3;if(bossHp<=0){bossDead=true;boss.visible=false;say('Vijay! Ravan-chhaya haara. Jai Shri Ram! Neeli portal se bahar niklo.')}}}
+ if(!inD){const mx=cx,mz=cz+19;if(Math.hypot(P.x-mx,P.z-mz)<6){P.in=1;P.x=DX;P.z=DZ+25;say(bossDead?'Dungeon khaali hai.':'Dungeon! Ravan-chhaya ko haraao.')}}
+ else if(Math.hypot(P.x-DX,P.z-(DZ+28))<5){P.in=0;P.x=cx;P.z=cz+26}
+ if(hp<=0){hp=100;P.in=0;P.x=0;P.z=40;say('Tum haar gaye. Dobara try karo!')}
+ hpEl.textContent='HP '+Math.max(0,Math.ceil(hp))+'  Rakshas '+kills+(P.in&&!bossDead?'  Boss '+Math.max(0,Math.ceil(bossHp)):'');
+ hp=Math.min(100,hp+.01)}
+
 let lit=0,camA=0;const msg=document.getElementById('msg');
 const places=[[0,10,'Purana ghar'],[30,30,'Sundar bagh'],[-90,88,'Gufa / Dungeon'],[riverX(0),0,'Nadi']];
 function loop(){let mx=inp.x+(keys.d?1:0)-(keys.a?1:0),my=inp.y+(keys.s?1:0)-(keys.w?1:0);
@@ -77,14 +112,15 @@ function loop(){let mx=inp.x+(keys.d?1:0)-(keys.a?1:0),my=inp.y+(keys.s?1:0)-(ke
   // move relative to camera yaw
   const wx=dx*Math.cos(camA)+dz*Math.sin(camA),wz=-dx*Math.sin(camA)+dz*Math.cos(camA);
   P.x=Math.max(-240,Math.min(240,P.x+wx*sp));P.z=Math.max(-240,Math.min(240,P.z+wz*sp));P.a=Math.atan2(wx,wz)}
- const y=Math.max(H(P.x,P.z),-1.8);hero.position.set(P.x,y,P.z);hero.rotation.y=P.a;
+ if(P.in){P.x=Math.max(DX-32,Math.min(DX+32,P.x));P.z=Math.max(DZ-32,Math.min(DZ+32,P.z))}
+ const y=P.in?0:Math.max(H(P.x,P.z),-1.8);hero.position.set(P.x,y,P.z);hero.rotation.y=P.a;
  if(P.sw>0){P.sw--;sword.rotation.z=-1.6*Math.sin(P.sw/15*3.14)}else sword.rotation.z=0;
  if(demo){camA=.5;}
  cam.position.set(P.x-Math.sin(camA)*14*-1*-1,y+9,P.z-Math.cos(camA)*14*-1*-1);
  cam.position.set(P.x-Math.sin(P.a)*0+Math.sin(camA)*14,y+8,P.z+Math.cos(camA)*14);cam.lookAt(P.x,y+2,P.z);
  for(const m of mand)if(!m.userData.on&&Math.hypot(P.x-m.position.x,P.z-m.position.z)<6){m.userData.on=1;m.material=M(0xffd24a);lit++;msg.textContent='Mandir '+lit+'/4 roshan!'}
  for(const p of places)if(Math.hypot(P.x-p[0],P.z-p[1])<18&&!msg.dataset.l!=p[2]){}
- R.render(S,cam);requestAnimationFrame(loop)}
-if(demo){P.x=-8;P.z=34;P.a=0}
+ dmgStep();R.render(S,cam);requestAnimationFrame(loop)}
+if(demo){P.x=-8;P.z=34;P.a=0;if(/boss/.test(location.search)){P.in=1;P.x=DX;P.z=DZ-4;P.a=Math.PI;P.sw=9999}else{setTimeout(()=>{enemies.slice(0,3).forEach((e,i)=>{e.m.position.set(P.x+6+i*3,H(P.x+6,P.z-4),P.z-4-i*2)})},50)}}
 loop();
 </script></body></html>
