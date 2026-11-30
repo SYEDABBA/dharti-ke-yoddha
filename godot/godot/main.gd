@@ -19,7 +19,7 @@ var bolt_mesh := ImmediateMesh.new()
 var tri_light: OmniLight3D
 var hud: Control
 var msg := "Adhyay 1: Purane ghar (jhopdi) tak jao, phir 5 shadow rakshas maaro."
-var msg_t := 12.0
+var msg_t := 0.0
 var won := false
 var qual := 0
 var fps_txt := "FPS --"
@@ -34,6 +34,15 @@ var hut_pos := Vector3.ZERO
 var shot_mode := false
 var frames := 0
 var hit_flash := 0.0
+var boss: Dictionary = {}
+var pickups: Array = []
+var dmg_mult := 1.0
+var sun_e0 := 1.0
+var storm_f := 0.0
+var spawn_t := 2.0
+var lm := {}
+var shake := 0.0
+var story_started := false
 
 func river_x(z: float) -> float:
 	return sin(z * 0.025) * 28.0 - 10.0
@@ -184,6 +193,7 @@ func _ready() -> void:
 	cam.fov = 56.0
 	add_child(cam)
 	cam.make_current()
+	setup_story()
 	if shot_mode:
 		P.x = hut_pos.x + 12.0
 		P.z = hut_pos.z + 16.0
@@ -736,6 +746,8 @@ func mm_pt(wx: float, wz: float, c: Vector2, sc: float) -> Vector2:
 	return c + Vector2(right, -fwd) * sc
 
 func _hud_draw() -> void:
+	if StoryManager.cutscene_active:
+		return
 	var s := vp()
 	btn_layout()
 	var f := ThemeDB.fallback_font
@@ -808,14 +820,7 @@ func _hud_draw() -> void:
 	hud.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -8), mc + Vector2(6, 7), mc + Vector2(-6, 7)]), Color(1, 1, 1))
 	hud.draw_arc(mc, mr, 0, TAU, 40, Color(0.95, 0.85, 0.5), 3)
 	# quest tracker
-	var qd := ""
-	if P.stg == 0:
-		qd = "Purane Ghar (jhopdi) tak jao  %d m" % int(Vector2(P.x - hut_pos.x, P.z - hut_pos.z).length())
-	elif P.stg == 1:
-		qd = "Shadow rakshas maaro  %d/5" % P.kills
-	else:
-		qd = "Adhyay 1 poora. Jai Shri Ram!"
-	hud.draw_string(f, Vector2(20, 176), "> " + qd, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.7))
+	draw_story_hud(s, f)
 	# fps + quality
 	hud.draw_string(f, Vector2(s.x - 150, 76), fps_txt + " | " + ["UCHCH", "MADHYAM", "KAM"][qual], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 1, 0.7))
 	if msg_t > 0.0:
@@ -823,6 +828,241 @@ func _hud_draw() -> void:
 		hud.draw_string(f, Vector2(s.x * 0.5 - w2 / 2, 70), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.35, clamp(msg_t, 0, 1)))
 	if hit_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, s), Color(0.8, 0, 0, hit_flash * 0.3))
+
+
+# ---------------- STORY (chapters, pickups, boss) ----------------
+func ground(x: float, z: float) -> Vector3:
+	return Vector3(x, max(hgt(x, z), -1.9), z)
+
+func focus_pt(n: String) -> Vector3:
+	if n == "hero":
+		return hero.position
+	if n == "boss" and not boss.is_empty():
+		return boss.n.position
+	if lm.has(n):
+		return lm[n]
+	return hero.position
+
+func glow_pillar(p: Vector3, c: Color, h := 14.0) -> void:
+	var m := mat(Color(c.r, c.g, c.b, 0.25), 2.0, true)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var b := mi(self, cyl(0.6, 0.6, h, 8), m, p + Vector3(0, h / 2, 0))
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.omni_range = 12.0
+	l.light_energy = 1.2
+	l.position = p + Vector3(0, 2.5, 0)
+	add_child(l)
+
+func setup_story() -> void:
+	sun_e0 = sun.light_energy
+	lm = {"ghar": hut_pos, "nadi": ground(river_x(25.0), 25.0), "bagh": ground(45.0, -40.0), "gufa": ground(-90.0, -90.0),
+		"parvat": ground(95.0, -85.0), "pret": ground(85.0, 80.0), "sarovar": ground(-75.0, 60.0)}
+	StoryManager.landmarks = lm
+	StoryManager.focus_resolver = Callable(self, "focus_pt")
+	StoryManager.chapter_started.connect(on_chapter_started)
+	StoryManager.chapter_completed.connect(on_chapter_completed)
+	# Trishul shrine on Parvat
+	var tp: Vector3 = lm.parvat
+	var gold := mat(Color(1.0, 0.8, 0.3), 1.4, false, 0.3)
+	mi(self, cyl(7.0, 2.5, 3.0, 8), mat(Color(0.35, 0.3, 0.3)), tp + Vector3(0, 1.4, 0))
+	mi(self, cyl(0.25, 0.25, 9.0, 6), gold, tp + Vector3(0, 7.5, 0))
+	mi(self, cyl(0.28, 0.0, 2.2, 6), gold, tp + Vector3(0, 12.6, 0))
+	for sx in [-1.1, 1.1]:
+		mi(self, cyl(0.2, 0.0, 1.8, 6), gold, tp + Vector3(sx, 11.9, 0))
+		mi(self, cyl(0.12, 0.12, 1.6, 5), gold, tp + Vector3(sx * 0.6, 10.9, 0))
+	glow_pillar(tp, Color(1.0, 0.75, 0.3), 18.0)
+	# Gufa (cave mouth)
+	var gp: Vector3 = lm.gufa
+	mi(self, cyl(9.0, 3.0, 8.0, 8), mat(Color(0.2, 0.18, 0.18)), gp + Vector3(0, 3.0, 0))
+	mi(self, cyl(2.2, 2.2, 0.4, 10), mat(Color(0.0, 0.0, 0.0), 0.0, true), gp + Vector3(0, 1.8, 7.5), Vector3(PI / 2, 0, 0))
+	glow_pillar(gp, Color(0.8, 0.2, 0.2), 10.0)
+	# Pret Van (green lights, dead trunks)
+	var pp: Vector3 = lm.pret
+	for i in 14:
+		var a := i * 0.9
+		var q := ground(pp.x + cos(a) * (6 + i % 5 * 3.0), pp.z + sin(a) * (6 + i % 4 * 3.5))
+		mi(self, cyl(0.35, 0.15, 5.0 + i % 3, 5), mat(Color(0.12, 0.1, 0.1)), q + Vector3(0, 2.5, 0))
+	glow_pillar(pp, Color(0.2, 1.0, 0.4), 9.0)
+	# Kamal Sarovar (pond + lotus)
+	var sp: Vector3 = lm.sarovar
+	var wm := mat(Color(0.2, 0.5, 0.7, 0.8), 0.3, false, 0.1)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi(self, cyl(9.0, 9.0, 0.2, 14), wm, sp + Vector3(0, 0.15, 0))
+	for i in 8:
+		var a2 := i * 0.78
+		mi(self, sph(0.45, 6), mat(Color(1, 0.5, 0.75), 0.6), sp + Vector3(cos(a2) * 6.0, 0.5, sin(a2) * 6.0), Vector3.ZERO, Vector3(1, 0.5, 1))
+	glow_pillar(sp, Color(1.0, 0.5, 0.8), 8.0)
+	# Bagh (flower grove)
+	var bp: Vector3 = lm.bagh
+	for i in 18:
+		var a3 := i * 0.7
+		var q2 := ground(bp.x + cos(a3) * (3 + i % 6 * 1.8), bp.z + sin(a3) * (3 + i % 5 * 2.0))
+		mi(self, sph(0.4, 6), mat(Color.from_hsv(fmod(i * 0.13, 1.0), 0.6, 1.0), 0.5), q2 + Vector3(0, 0.5, 0))
+	glow_pillar(bp, Color(1.0, 0.9, 0.5), 7.0)
+	StoryManager.start_game() if (not shot_mode) else _shot_story()
+
+func _shot_story() -> void:
+	var a := OS.get_cmdline_user_args()
+	if "kaal" in a:
+		StoryManager.chapter = 6
+		spawn_boss()
+		StoryManager.play_cutscene("kaalasur")
+	elif "intro" in a:
+		StoryManager.play_cutscene("intro")
+	elif "dlg" in a:
+		StoryManager.set_language("en")
+		StoryManager.play_cutscene("astra")
+
+func on_chapter_started(id: int, resumed: bool) -> void:
+	story_started = true
+	if id == 1 and not resumed:
+		StoryManager.play_cutscene("intro")
+	if id == 3:
+		for i in 5:
+			var a := 0.9 + i * 1.25
+			var p := ground(cos(a) * 55.0 + hut_pos.x * 0.3, sin(a) * 55.0 - 20.0)
+			add_pickup(p, "shard", Color(0.4, 0.8, 1.0))
+	if id == 5:
+		for i in 5:
+			var pp: Vector3 = lm.pret
+			var a4 := i * 1.3
+			var v := make_demon(ground(pp.x + cos(a4) * 14.0, pp.z + sin(a4) * 14.0))
+			var gm := mat(Color(0.0, 0.25, 0.08, 0.7), 0.5, false, 0.5)
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_overlay(v.body, gm)
+			v.hp = 45.0
+			v["vetal"] = true
+			enemies.append(v)
+	if id == 6:
+		for i in 3:
+			var sp: Vector3 = lm.sarovar
+			var a5 := 0.5 + i * 2.1
+			add_pickup(ground(sp.x + cos(a5) * 7.5, sp.z + sin(a5) * 7.5), "kamal", Color(1.0, 0.45, 0.75))
+	if id == 7 and boss.is_empty():
+		spawn_boss()
+		StoryManager.storm = true
+	if id == 8:
+		StoryManager.show_end_choice()
+
+func on_chapter_completed(id: int) -> void:
+	if id == 4:
+		dmg_mult = 1.4
+		StoryManager.set_flag("astra")
+		StoryManager.play_cutscene("astra", func(): StoryManager.start_chapter(5))
+	elif id == 6:
+		spawn_boss()
+		StoryManager.play_cutscene("kaalasur", func(): StoryManager.start_chapter(7))
+	elif id == 7:
+		StoryManager.play_cutscene("vijay", func(): StoryManager.start_chapter(8))
+	elif id >= 1 and id < 8:
+		StoryManager.start_chapter(id + 1)
+
+func add_pickup(p: Vector3, kind: String, c: Color) -> void:
+	var n := Node3D.new()
+	n.position = p + Vector3(0, 1.2, 0)
+	add_child(n)
+	mi(n, sph(0.45, 8), mat(c, 3.0, true), Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.4, 1))
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.omni_range = 7.0
+	n.add_child(l)
+	pickups.append({"n": n, "kind": kind})
+
+func spawn_boss() -> void:
+	if not boss.is_empty():
+		return
+	var gp: Vector3 = lm.parvat
+	var e := make_demon(ground(gp.x - 22.0, gp.z + 18.0))
+	e.n.scale = Vector3.ONE * 2.4
+	e.hp = 320.0
+	e["boss"] = true
+	e["slam"] = 5.0
+	boss = e
+	enemies.append(e)
+
+func on_kill(e: Dictionary) -> void:
+	P.kills += 1
+	if e.has("boss"):
+		say("KAALASUR GIRA!")
+		StoryManager.add_progress()
+	elif e.has("vetal"):
+		if StoryManager.chapter == 5:
+			StoryManager.add_progress()
+		say("Vetal dhvast!")
+	else:
+		if StoryManager.chapter == 2:
+			StoryManager.add_progress()
+		say("Rakshas dhvast! (%d)" % P.kills)
+
+func story_tick(dt: float) -> void:
+	if not story_started or StoryManager.cutscene_active:
+		return
+	var pp := Vector2(P.x, P.z)
+	# area discovery
+	for k in lm:
+		var d: float = pp.distance_to(Vector2(lm[k].x, lm[k].z))
+		if d < 13.0 and not StoryManager.has_flag("d_" + k):
+			StoryManager.set_flag("d_" + k)
+			StoryManager.play_cutscene("disc_" + k)
+			if StoryManager.chapter == 1 and k in ["ghar", "nadi", "bagh", "gufa"]:
+				StoryManager.add_progress()
+			return
+	# trishul offering
+	var dp: float = pp.distance_to(Vector2(lm.parvat.x, lm.parvat.z))
+	if dp < 8.0:
+		if StoryManager.chapter == 4:
+			StoryManager.add_progress()
+		elif StoryManager.chapter == 6 and StoryManager.counter >= 3:
+			StoryManager.add_progress()
+	# pickups
+	for pk in pickups:
+		if pk.n.visible and pk.n.position.distance_to(hero.position + Vector3(0, 1.2, 0)) < 2.6:
+			var ok: bool = (pk.kind == "shard" and StoryManager.chapter == 3) or (pk.kind == "kamal" and StoryManager.chapter == 6)
+			if ok:
+				pk.n.visible = false
+				VoiceManager.sfx("pickup")
+				say("Shakti shard mila!" if pk.kind == "shard" else "Pavitra Kamal mila!")
+				StoryManager.add_progress()
+		pk.n.rotation.y += dt * 2.0
+	# keep rakshas coming in Adhyay 2
+	spawn_t -= dt
+	if StoryManager.chapter == 2 and spawn_t <= 0.0:
+		spawn_t = 3.0
+		var alive := 0
+		for e in enemies:
+			if e.dead == 0.0 and not e.has("boss") and not e.has("vetal"):
+				alive += 1
+		if alive < 3:
+			var a := randf() * TAU
+			var q := ground(P.x + cos(a) * 34.0, P.z + sin(a) * 34.0)
+			enemies.append(make_demon(q))
+	# boss slam
+	if not boss.is_empty() and boss.dead == 0.0:
+		boss.slam -= dt
+		var bd: float = boss.n.position.distance_to(hero.position)
+		if boss.slam < 1.0 and boss.slam + dt >= 1.0:
+			say("SLAM AA RAHA HAI! Dash karo!")
+		if boss.slam <= 0.0:
+			boss.slam = 5.0
+			shake = 1.0
+			VoiceManager.sfx("thunder")
+			if bd < 10.0 and P.roll <= 0.0:
+				P.hp -= 25.0
+				hit_flash = 1.0
+
+func draw_story_hud(s: Vector2, f: Font) -> void:
+	var t1: String = StoryManager.objective_text()
+	var ct: String = StoryManager.chapter_title()
+	hud.draw_string(f, Vector2(20, 160), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.8, 0.4))
+	hud.draw_string(f, Vector2(20, 176), "> " + t1, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.7))
+	if not boss.is_empty() and boss.dead == 0.0 and StoryManager.chapter == 7:
+		var w := 420.0
+		var x := s.x * 0.5 - w / 2
+		hud.draw_rect(Rect2(x, 28, w, 14), Color(0, 0, 0, 0.6))
+		hud.draw_rect(Rect2(x, 28, w * clamp(boss.hp / 320.0, 0.0, 1.0), 14), Color(0.8, 0.1, 0.9))
+		hud.draw_string(f, Vector2(x, 22), "KAALASUR", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.8, 1))
 
 func say(m: String) -> void:
 	msg = m
@@ -836,6 +1076,8 @@ func over_button(p: Vector2) -> String:
 	return ""
 
 func press(k: String) -> void:
+	if StoryManager.cutscene_active:
+		return
 	if k == "attack":
 		do_attack(false)
 	elif k == "charged":
@@ -861,6 +1103,10 @@ func press(k: String) -> void:
 		say("Quality: " + ["UCHCH", "MADHYAM (shadow band)", "KAM (halka)"][qual])
 
 func _input(e: InputEvent) -> void:
+	if StoryManager.cutscene_active:
+		return
+	if (e is InputEventScreenTouch or e is InputEventScreenDrag) and StoryManager.over_ui(e.position):
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			var k := over_button(e.position)
@@ -907,24 +1153,17 @@ func do_attack(charged: bool) -> void:
 	P.st = max(0.0, P.st - 5.0)
 	var fwd := Vector3(sin(P.a), 0, cos(P.a))
 	var rng := 5.0 if not charged else 7.5
-	var dmg := 15.0 if not charged else 40.0
+	var dmg := (15.0 if not charged else 40.0) * dmg_mult
 	for e in enemies:
 		if e.dead > 0.0:
 			continue
 		var d: Vector3 = e.n.position - Vector3(P.x, e.n.position.y, P.z)
-		if d.length() < rng and (charged or d.normalized().dot(fwd) > 0.2):
+		if d.length() < rng + (2.5 if e.has("boss") else 0.0) and (charged or d.normalized().dot(fwd) > 0.2):
 			e.hp -= dmg
 			e.n.position += d.normalized() * (1.2 if not charged else 3.5)
 			if e.hp <= 0.0:
 				e.dead = 0.001
-				P.kills += 1
-				if P.kills >= 5 and not won:
-					won = true
-					P.stg = 2
-					say("YUGANT VIJAY! Dharti surakshit. Jai Shri Ram!")
-					msg_t = 20.0
-				else:
-					say("Rakshas dhvast! (%d/5)" % P.kills)
+				on_kill(e)
 
 func do_roll(back: bool) -> void:
 	if P.roll > 0.0 or P.st < 20.0:
@@ -946,10 +1185,9 @@ func _process(dt: float) -> void:
 	hit_flash = max(0.0, hit_flash - dt * 2.0)
 	P.cd = max(0.0, P.cd - dt)
 	P.guard = max(0.0, P.guard - dt)
-	if P.stg == 0 and Vector2(P.x - hut_pos.x, P.z - hut_pos.z).length() < 9.0:
-		P.stg = 1
-		say("Jhopdi mil gayi. Ab 5 shadow rakshas maaro!")
+	story_tick(dt)
 	# input
+	var cs: bool = StoryManager.cutscene_active
 	var mv := joy_v
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		mv.y = -1
@@ -959,7 +1197,7 @@ func _process(dt: float) -> void:
 		mv.x = -1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		mv.x = 1
-	if shot_mode:
+	if shot_mode or cs:
 		mv = Vector2.ZERO
 	var l := mv.length()
 	if P.roll > 0.0:
@@ -1006,7 +1244,8 @@ func _process(dt: float) -> void:
 	hero.rotation.y = P.a
 	animate_hero(dt, l)
 	for e in enemies:
-		update_demon(e, dt)
+		if not cs:
+			update_demon(e, dt)
 	for an in animals:
 		update_animal(an, dt)
 	# camera
@@ -1019,8 +1258,21 @@ func _process(dt: float) -> void:
 		cpos.y = gh
 	cam.position = cam.position.lerp(cpos, min(1.0, dt * 8.0)) if frames > 2 else cpos
 	cam.look_at(target, Vector3.UP)
+	if cs:
+		cam.position = StoryManager.cam_pos
+		cam.position.y = max(cam.position.y, hgt(cam.position.x, cam.position.z) + 2.5)
+		cam.look_at(StoryManager.cam_target, Vector3.UP)
+	else:
+		StoryManager.gameplay_cam_pos = cam.position
+		StoryManager.gameplay_cam_target = target
+	if shake > 0.0:
+		shake = max(0.0, shake - dt * 2.0)
+		cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0) * shake * 0.8
+	storm_f = move_toward(storm_f, 1.0 if StoryManager.storm else 0.0, dt * 0.5)
+	sun.light_energy = sun_e0 * (1.0 - 0.65 * storm_f)
+	env.background_energy_multiplier = 1.0 - 0.7 * storm_f
 	hud.queue_redraw()
-	if shot_mode and frames == 40:
+	if shot_mode and frames == (50 if ("kaal" in OS.get_cmdline_user_args() or "dlg" in OS.get_cmdline_user_args() or "intro" in OS.get_cmdline_user_args()) else 40):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("res://../shot.png" if false else "/tmp/shot.png")
 		get_tree().quit()
