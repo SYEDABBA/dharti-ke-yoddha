@@ -247,7 +247,7 @@ function startMP(host,code){if(!window.Peer){mps.textContent='Online nahi: singl
  myId=id;
  peer.on('error',e=>{mps.textContent=e.type=='unavailable-id'?'Code busy, dobara try karo':'Error: '+e.type+'. Single-player.'});
  peer.on('open',()=>{clearTimeout(tmo);mpOn=1;if(host){mps.textContent='Room code: '+code+' (dost ko batao)';peer.on('connection',c=>wire(c))}
-  else{const c=peer.connect('dky'+code,{reliable:false});c.on('open',()=>{wire(c);mps.textContent='Room '+code+' mein ho'});}})}
+  else{const c=peer.connect('dky'+code,{reliable:false});c.on('open',()=>{c._ok=1;wire(c);mps.textContent='Room '+code+' mein ho'});setTimeout(()=>{if(!c._ok)mps.textContent='Host se judna nahi hua (code/network check). Single-player chalu.'},12000);}})}
 $('mpHost').onclick=()=>{if(mpOn)return;startMP(true,String(Math.floor(1000+Math.random()*9000)))};
 $('mpJoin').onclick=()=>{const c=$('mpCode').value.trim();if(mpOn||c.length<4)return;startMP(false,c)};
 function mpTick(dt){if(!mpOn)return;lastSend-=dt;if(lastSend<=0&&conns.length){lastSend=.1;const d={t:'s',id:myId,n:myName,x:P.x,z:P.z,a:P.a,hp:Math.round(P.hp),in:P.in};for(const c of conns)if(c.open)c.send(d)}
