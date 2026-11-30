@@ -22,6 +22,7 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 #joy{position:fixed;left:26px;bottom:34px;width:120px;height:120px;border-radius:50%;background:#ffffff30;border:2px solid #fff5;touch-action:none}
 #knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#ffffffbb}
 .dn{position:fixed;color:#fff;font-weight:bold;font-size:20px;text-shadow:0 0 4px #000,0 0 6px #f00;pointer-events:none;transform:translate(-50%,-50%)}
+#fpsB{position:fixed;top:68px;left:50%;transform:translateX(-50%);font-size:10px;padding:3px 8px;border-radius:9px;border:1px solid #fff8;background:#000a;color:#9f9;z-index:6;font-family:monospace}
 #mm{position:fixed;top:calc(72px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:130px;height:130px;border-radius:50%;border:2px solid #ffd24a;background:#0008;pointer-events:none}
 #qp{position:fixed;top:208px;left:calc(10px + env(safe-area-inset-left,0px));width:200px;color:#fff;font-size:11px;text-shadow:0 0 3px #000;pointer-events:none;line-height:1.35}
 #mp{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center}
@@ -76,6 +77,7 @@ html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select
 <script src="m2.js"></script>
 <script src="m3.js"></script>
 <script src="m4.js"></script>
+<script src="m5.js"></script>
 <script>try{const a=(window.MC||[]).join("").split("|");if(a.length==2)window.GLB64={hero:a[0],demon:a[1]}}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -186,7 +188,7 @@ function mkHero(){const g=new THREE.Group();
  for(const sx of[-.62,.62]){const sp=new THREE.Mesh(new THREE.SphereGeometry(.28,8,8),T(0xe53935));sp.position.set(sx,2.35,0);sp.scale.y=.6;g.add(sp)}
  for(const sx of[-.25,.25]){const lw=new THREE.Mesh(new THREE.BoxGeometry(.34,.5,.34),T(0x8d3b1f));lw.position.set(sx,.25,0);g.add(lw)}
  const ht=new THREE.Mesh(new THREE.BoxGeometry(.14,.9,.05),T(0xe53935));ht.position.set(0,2.9,-.85);ht.rotation.x=.5;g.add(ht);
- let glbM=null,mx=null,acts=null;if(GLB.hero){glbM=glbChar('hero',3.6,0);if(glbM){for(const ch of g.children)ch.visible=false;g.add(glbM);mx=new THREE.AnimationMixer(glbM.userData.inner);acts=actMap(GLB.hero);playAct(mx,acts,'Idle')}}
+ let glbM=null,mx=null,acts=null;if(GLB.hero){glbM=glbChar('hero',4.1,0);if(glbM){glbM.scale.set(.95,1.05,.95);const hb=glbM.userData.inner.getObjectByName('head');if(hb)hb.scale.multiplyScalar(.9);glbM.userData.inner.traverse(o=>{if(o.isBone&&/upperarm|shoulder/i.test(o.name))o.scale.multiplyScalar(1.12)});for(const ch of g.children)ch.visible=false;g.add(glbM);mx=new THREE.AnimationMixer(glbM.userData.inner);acts=actMap(GLB.hero);playAct(mx,acts,'Idle')}}
  g.traverse(o=>{if(o.isMesh)o.castShadow=true});S.add(g);return{g,hs,cape,arm,capeG,cp0:capeG.attributes.position.array.slice(),glb:glbM?1:0,mx,acts}}
 const _lm=$('msg').textContent;$('msg').textContent='3D models load ho rahe...';await loadGLBs();if($('msg').textContent=='3D models load ho rahe...')$('msg').textContent=_lm;const hero=mkHero();
 function mkDemon(s,skin,hc,cl){if(GLB.demon){const w=glbChar('demon',3.5,cl);if(w){w.scale.setScalar(s);const mx=new THREE.AnimationMixer(w.userData.inner);w.userData.mx=mx;w.userData.acts=actMap(GLB.demon);playAct(mx,w.userData.acts,'Idle');return w}}const d=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,2,8),toon(cl,1));b.position.y=1.2;d.add(b);outl(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.7,12,12),toon(skin,1));h.position.y=2.8;d.add(h);outl(h);
@@ -593,7 +595,10 @@ if(demo){P.x=-8;P.z=34;camA=.25;
  else if(/boss/.test(q)){P.in=1;P.x=DX;P.z=DZ-4;P.a=Math.PI}
  else{setTimeout(()=>{const a=ents.filter(e=>e.type=='rakshas').slice(0,2),b=ents.find(e=>e.type=='deer'),w=ents.find(e=>e.type=='wolf');a.forEach((e,i)=>{e.m.position.set(P.x+7+i*3,H(P.x+7,P.z-5),P.z-5);e.x=e.hx=e.m.position.x});b.m.position.set(P.x-8,H(P.x-8,P.z-4),P.z-4);w.m.position.set(P.x+3,H(P.x+3,P.z-12),P.z-12);P.a=1.2;doAttack();setTimeout(()=>{P.st=62;P.food=71;P.hp=84;dnum(a[0].m.position.x,a[0].m.position.y+3,a[0].m.position.z,9)},150)},100)}}
 
-function extra(dt){if(stormT>0){stormT-=dt;skyU.top.value.lerp(_c1.set(0x0b0b1e),.06);skyU.bot.value.lerp(_c2.set(0x241a3e),.06);sun.intensity*=.45;hemi.intensity*=.75;ltT-=dt;if(ltT<=0){ltT=1.2+Math.random()*2.2;const f=$('flash');if(f){f.style.opacity=.55;setTimeout(()=>f.style.opacity=0,90)}noiseS(.9,.6,150);beep(60,40,.8,'sawtooth',.25);shake=Math.max(shake,.35);if(windG)windG.gain.value=.12}}
+let _fN=0,_fT=0,qLvl=0;const fpsB=document.createElement('button');fpsB.id='fpsB';fpsB.textContent='FPS -- | Q:UCHCH';fpsB.onclick=()=>{qLvl=(qLvl+1)%3;applyQ()};document.body.appendChild(fpsB);
+function applyQ(){const names=['UCHCH','MADHYAM','KAM'];if(qLvl==0){sun.castShadow=true;R.setPixelRatio(Math.min(devicePixelRatio,LOW?1.4:2))}else if(qLvl==1){sun.castShadow=false;R.setPixelRatio(Math.min(devicePixelRatio,LOW?1.4:2))}else{sun.castShadow=false;R.setPixelRatio(1)}fpsB.dataset.q=names[qLvl];say('Quality: '+names[qLvl]+(qLvl?' (shadow/effects kam)':' (poori)'))}
+function fpsTick(dt){_fN++;_fT+=dt;if(_fT>=.5){fpsB.textContent='FPS '+Math.round(_fN/_fT)+' | Q:'+(fpsB.dataset.q||'UCHCH');_fN=0;_fT=0}}
+function extra(dt){fpsTick(dt);if(stormT>0){stormT-=dt;skyU.top.value.lerp(_c1.set(0x0b0b1e),.06);skyU.bot.value.lerp(_c2.set(0x241a3e),.06);sun.intensity*=.45;hemi.intensity*=.75;ltT-=dt;if(ltT<=0){ltT=1.2+Math.random()*2.2;const f=$('flash');if(f){f.style.opacity=.55;setTimeout(()=>f.style.opacity=0,90)}noiseS(.9,.6,150);beep(60,40,.8,'sawtooth',.25);shake=Math.max(shake,.35);if(windG)windG.gain.value=.12}}
  const kbe=ents.find(e=>e.type=='kalasur');if(kbe&&kbe.tele>0){kalRing.material.opacity=.8;kalRing.position.set(kbe.m.position.x,kbe.m.position.y+.3,kbe.m.position.z);kalRing.scale.setScalar(1+(.7-kbe.tele)/.7*9)}else kalRing.material.opacity=0;
  const t=ipText=promptText();ipEl.textContent=t||'';ipEl.style.display=t?'block':'none';$('bI').classList.toggle('on',!!t);
  wEl.style.display=P.food<20?'block':'none';wEl.textContent=P.food<=0?'BHOOK KHATAM! HP ghat raha hai - khana khao':'BHOOK KAM! Khana khao (EAT)';
@@ -628,7 +633,7 @@ if(/selftest/.test(q)){setTimeout(()=>{const out=[];try{
  inv.cooked=inv.fruit=inv.herb=inv.meat=0;eat();out.push('eatEmpty-ok');
  out.push('errHidden '+(getComputedStyle($('err')).display=='none')+' reBtn '+!!$('bRe'));
  P.in=0;P.x=11;P.z=12;P.hp=100;P.st=100;P.rest=0;inv.meat=0;inv.herb=2;inv.fruit=1;interact();out.push('aushCraft '+(inv.aush==1));P.hp=50;eat();out.push('aushEat '+(P.hp==100));
- out.push('glb '+(GLB.hero?1:0)+'/'+(GLB.demon?1:0)+' heroGlb '+(hero.glb?1:0)+' demGlb '+(ents.some(e=>e.m.userData.mx)?1:0)+' fallbackOk '+(glbChar('zzz',2,0)===null?1:0));
+ out.push('fpsBtn '+!!$('fpsB')+' qOk '+(qLvl==0&&(qLvl=2,applyQ(),sun.castShadow==false)&&(qLvl=0,applyQ(),sun.castShadow==true)));out.push('glb '+(GLB.hero?1:0)+'/'+(GLB.demon?1:0)+' heroGlb '+(hero.glb?1:0)+' demGlb '+(ents.some(e=>e.m.userData.mx)?1:0)+' fallbackOk '+(glbChar('zzz',2,0)===null?1:0));
  const df=ents.find(e=>e.type=='mor')||ents[0];if(df){dealDamage(df,1,0,0,0,null);out.push('flash '+(df.flashT>0));
  adh=9;kalDead=0;kalSpawned=0;inv.kamal=3;P.x=TX;P.z=TZ;P.in=0;interact();out.push('storm '+(stormT>0)+' kal2 '+kalSpawned);
  const k2=ents.find(e=>e.type=='kalasur');if(k2){dealDamage(k2,9999,0,0,0,null)}questTick();out.push('adh10b-'+(adh==10)+' bb '+!!$('bb'));
