@@ -52,6 +52,18 @@ jobs:
           EOS
           done
           cat ~/.config/godot/editor_settings-4.3.tres
+      - name: Download CC0 models
+        run: |
+          D=godot/godot/assets
+          mkdir -p $D/nature $D/kk /tmp/nk
+          wget -q -O /tmp/nk.zip "https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip"
+          unzip -q /tmp/nk.zip -d /tmp/nk
+          cp "/tmp/nk/Models/GLTF format/"*.glb $D/nature/
+          for n in Warrior Minion Mage Rogue; do
+            wget -q -O $D/kk/Skeleton_$n.glb "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_$n.glb"
+          done
+          printf 'Models: Kenney Nature Kit (kenney.nl) and KayKit Skeletons (Kay Lousberg), both CC0 1.0.\n' > $D/CREDITS.txt
+          ls $D/nature | wc -l; ls -la $D/kk
       - name: Import and export APK
         run: |
           mkdir -p build
