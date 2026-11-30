@@ -62,7 +62,10 @@ jobs:
           for n in Warrior Minion Mage Rogue; do
             wget -q -O $D/kk/Skeleton_$n.glb "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_$n.glb"
           done
-          printf 'Models: Kenney Nature Kit (kenney.nl) and KayKit Skeletons (Kay Lousberg), both CC0 1.0.\n' > $D/CREDITS.txt
+          mkdir -p $D/fonts
+          wget -q -O $D/fonts/dev.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/hind/Hind-Medium.ttf
+          printf 'Font: Hind Medium (Indian Type Foundry), SIL OFL 1.1.\n' >> $D/CREDITS.txt
+          printf 'Models: Kenney Nature Kit (kenney.nl) and KayKit Skeletons (Kay Lousberg), both CC0 1.0.\n' >> $D/CREDITS.txt
           ls $D/nature | wc -l; ls -la $D/kk
       - name: Import and export APK
         run: |
