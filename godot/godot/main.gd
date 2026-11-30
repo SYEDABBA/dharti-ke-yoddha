@@ -38,6 +38,75 @@ var hit_flash := 0.0
 func river_x(z: float) -> float:
 	return sin(z * 0.025) * 28.0 - 10.0
 
+func has_glb(p: String) -> bool:
+	return ResourceLoader.exists(p)
+
+func glb_mesh(p: String) -> Mesh:
+	if not has_glb(p):
+		return null
+	var ps: PackedScene = load(p)
+	var inst := ps.instantiate()
+	var found: Array = []
+	_find_mesh(inst, found)
+	var am := ArrayMesh.new()
+	for mi_ in found:
+		var xf: Transform3D = Transform3D.IDENTITY
+		var nd: Node = mi_
+		while nd != null and nd != inst:
+			if nd is Node3D:
+				xf = nd.transform * xf
+			nd = nd.get_parent()
+		var m: Mesh = mi_.mesh
+		for si in m.get_surface_count():
+			var arr: Array = m.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nv := PackedVector3Array()
+			for v in vs:
+				nv.append(xf * v)
+			arr[Mesh.ARRAY_VERTEX] = nv
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var nn := PackedVector3Array()
+				for v in ns:
+					nn.append((xf.basis * v).normalized())
+				arr[Mesh.ARRAY_NORMAL] = nn
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(am.get_surface_count() - 1, m.surface_get_material(si))
+	inst.queue_free()
+	return am
+
+func _find_mesh(n: Node, out: Array) -> void:
+	if n is MeshInstance3D:
+		out.append(n)
+	for c in n.get_children():
+		_find_mesh(c, out)
+
+func scatter(paths: Array, pts: Array, sc_lo: float, sc_hi: float, yoff := 0.0, seed_v := 1) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var groups := {}
+	for i in pts.size():
+		var p: String = paths[i % paths.size()]
+		if not groups.has(p):
+			groups[p] = []
+		groups[p].append(pts[i])
+	for p in groups:
+		var mesh := glb_mesh(p)
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		var arr: Array = groups[p]
+		mm.instance_count = arr.size()
+		for i in arr.size():
+			var sc := rng.randf_range(sc_lo, sc_hi)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
+			mm.set_instance_transform(i, Transform3D(b, arr[i] + Vector3(0, yoff, 0)))
+		var mi_ := MultiMeshInstance3D.new()
+		mi_.multimesh = mm
+		add_child(mi_)
+
 func hgt(x: float, z: float) -> float:
 	var h := noise.get_noise_2d(x, z) * 9.0 + 3.0
 	var d: float = abs(x - river_x(z))
@@ -250,8 +319,13 @@ func build_water() -> void:
 		var s := 0.8 + rng.randf() * 0.9
 		pm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s, 1, s)), lst[i]))
 		fm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s, s, s)), lst[i] + Vector3(0.2, 0.22, 0.1)))
+	if has_glb("res://assets/nature/lily_large.glb"):
+		var lm := glb_mesh("res://assets/nature/lily_large.glb")
+		if lm != null:
+			pm.mesh = lm
 	pads.multimesh = pm
-	pads.material_override = mat(Color(0.2, 0.5, 0.2))
+	if pm.mesh == pc:
+		pads.material_override = mat(Color(0.2, 0.5, 0.2))
 	fl.multimesh = fm
 	fl.material_override = mat(Color(1.0, 0.45, 0.72), 0.4)
 	add_child(pads)
@@ -329,6 +403,31 @@ func build_far() -> void:
 func build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
+	if has_glb("res://assets/nature/tree_pineTallA.glb"):
+		var tp: Array = []
+		var rp: Array = []
+		var bp: Array = []
+		var fp: Array = []
+		for k in 3000:
+			var x := -HALF + rng.randf() * HALF * 2.0
+			var z := -HALF + rng.randf() * HALF * 2.0
+			var h := hgt(x, z)
+			var nearhut: float = Vector2(x - 17.7, z - 4.0).length()
+			if h > 0.2 and h < 17.0 and Vector2(x, z).length() < 148.0 and Vector2(x - 10, z - 20).length() > 14.0 and nearhut > 16.0:
+				var r := rng.randf()
+				if tp.size() < 260 and r < 0.55:
+					tp.append(Vector3(x, h, z))
+				elif rp.size() < 90 and r < 0.7:
+					rp.append(Vector3(x, h, z))
+				elif bp.size() < 120 and r < 0.88:
+					bp.append(Vector3(x, h, z))
+				elif fp.size() < 150:
+					fp.append(Vector3(x, h, z))
+		scatter(["res://assets/nature/tree_pineTallA.glb", "res://assets/nature/tree_pineTallB.glb", "res://assets/nature/tree_pineTallC_detailed.glb", "res://assets/nature/tree_pineDefaultA.glb", "res://assets/nature/tree_oak.glb", "res://assets/nature/tree_fat.glb", "res://assets/nature/tree_detailed.glb"], tp, 3.0, 5.0, 0.0, 1)
+		scatter(["res://assets/nature/rock_largeA.glb", "res://assets/nature/rock_largeC.glb", "res://assets/nature/rock_tallB.glb", "res://assets/nature/rock_smallA.glb", "res://assets/nature/rock_smallG.glb", "res://assets/nature/stump_old.glb", "res://assets/nature/log_large.glb"], rp, 2.5, 4.5, 0.0, 2)
+		scatter(["res://assets/nature/plant_bush.glb", "res://assets/nature/plant_bushLarge.glb", "res://assets/nature/plant_bushDetailed.glb", "res://assets/nature/mushroom_redGroup.glb", "res://assets/nature/grass_large.glb"], bp, 2.5, 4.0, 0.0, 3)
+		scatter(["res://assets/nature/flower_purpleA.glb", "res://assets/nature/flower_redB.glb", "res://assets/nature/flower_yellowA.glb", "res://assets/nature/grass_leafsLarge.glb"], fp, 3.0, 4.5, 0.0, 4)
+		return
 	var tr := MultiMesh.new()
 	tr.transform_format = MultiMesh.TRANSFORM_3D
 	tr.mesh = cyl(0.35, 0.5, 3.0, 6)
@@ -514,6 +613,34 @@ func build_wildlife() -> void:
 		animals.append({"n": g, "t": "croc", "ph": randf() * 6.0, "home": g.position, "z": z})
 
 func make_demon(pos: Vector3) -> Dictionary:
+	var names := ["Skeleton_Warrior", "Skeleton_Minion", "Skeleton_Rogue", "Skeleton_Mage"]
+	var pth: String = "res://assets/kk/" + names[randi() % 4] + ".glb"
+	if has_glb(pth):
+		var ps: PackedScene = load(pth)
+		var g := Node3D.new()
+		g.position = pos
+		add_child(g)
+		var inst: Node3D = ps.instantiate()
+		inst.scale = Vector3.ONE * 1.9
+		inst.rotation.y = 0.0
+		g.add_child(inst)
+		var ov := mat(Color(0.08, 0.0, 0.14, 0.72), 0.12, false, 0.5)
+		ov.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_overlay(inst, ov)
+		var ap: AnimationPlayer = _find_ap(inst)
+		if ap != null:
+			for an in ap.get_animation_list():
+				var a: Animation = ap.get_animation(an)
+				a.loop_mode = Animation.LOOP_LINEAR if an in ["Idle", "Idle_Combat", "Running_A", "2H_Melee_Idle"] else Animation.LOOP_NONE
+			ap.play("Idle_Combat")
+		var eye := mat(Color(1.0, 0.1, 0.1), 3.0, true)
+		var ol := OmniLight3D.new()
+		ol.light_color = Color(0.7, 0.2, 1.0)
+		ol.omni_range = 4.0
+		ol.light_energy = 0.8
+		ol.position = Vector3(0, 1.4, 0.3)
+		g.add_child(ol)
+		return {"n": g, "body": inst, "arms": [], "ap": ap, "anim": "", "hp": 30.0, "ph": randf() * 6.0, "dead": 0.0, "cd": 0.0}
 	var g := Node3D.new()
 	g.position = pos
 	add_child(g)
@@ -540,6 +667,26 @@ func make_demon(pos: Vector3) -> Dictionary:
 	var au := mi(g, sph(1.2, 8), aura, Vector3(0, 1.4, 0), Vector3.ZERO, Vector3(1, 1.4, 1))
 	au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return {"n": g, "body": body, "arms": arms, "hp": 30.0, "ph": randf() * 6.0, "dead": 0.0, "cd": 0.0}
+
+func _overlay(n: Node, m: Material) -> void:
+	if n is MeshInstance3D:
+		n.material_overlay = m
+	for c in n.get_children():
+		_overlay(c, m)
+
+func _find_ap(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n
+	for c in n.get_children():
+		var r := _find_ap(c)
+		if r != null:
+			return r
+	return null
+
+func demon_anim(e: Dictionary, a: String) -> void:
+	if e.has("ap") and e.ap != null and e.anim != a:
+		e.anim = a
+		e.ap.play(a, 0.15)
 
 func build_enemies() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -916,6 +1063,8 @@ func animate_hero(dt: float, l: float) -> void:
 func update_demon(e: Dictionary, dt: float) -> void:
 	var n: Node3D = e.n
 	if e.dead > 0.0:
+		if e.dead < 0.01:
+			demon_anim(e, "Death_A")
 		e.dead += dt
 		n.position.y -= dt * 0.8
 		n.scale = n.scale.lerp(Vector3.ZERO, dt * 1.5)
@@ -926,14 +1075,17 @@ func update_demon(e: Dictionary, dt: float) -> void:
 	var dist := d.length()
 	e.cd = max(0.0, e.cd - dt)
 	var arms: Array = e.arms
-	if dist < 32.0 and dist > 1.8:
+	var chase: bool = dist < 32.0 and dist > 1.8
+	if e.has("ap"):
+		demon_anim(e, "Running_A" if chase else ("1H_Melee_Attack_Slice_Diagonal" if dist <= 2.4 else "Idle_Combat"))
+	if chase:
 		var dir := d.normalized()
 		n.position += dir * 4.2 * dt
 		n.rotation.y = atan2(dir.x, dir.z)
-		for i in 2:
+		for i in arms.size():
 			arms[i].rotation.x = -0.9 + sin(t * 8.0 + i * 3.1) * 0.4
 	else:
-		for i in 2:
+		for i in arms.size():
 			arms[i].rotation.x = -0.2 + sin(t * 2.0 + e.ph) * 0.1
 	if dist <= 2.2 and e.cd <= 0.0 and P.roll <= 0.0:
 		e.cd = 1.1
@@ -946,7 +1098,8 @@ func update_demon(e: Dictionary, dt: float) -> void:
 			hit_flash = 1.0
 	var gy: float = max(hgt(n.position.x, n.position.z), -1.9)
 	n.position.y = gy + sin(t * 3.0 + e.ph) * 0.12
-	e.body.position.y = abs(sin(t * 6.0 + e.ph)) * 0.08
+	if not e.has("ap"):
+		e.body.position.y = abs(sin(t * 6.0 + e.ph)) * 0.08
 
 func update_animal(a: Dictionary, dt: float) -> void:
 	var n: Node3D = a.n
