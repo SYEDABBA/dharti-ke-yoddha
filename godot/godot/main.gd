@@ -9,9 +9,9 @@ var hero_parts := {}
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
-var P := {"x": 0.0, "z": 20.0, "a": PI, "hp": 100.0, "food": 100.0, "st": 100.0, "atk": 0.0, "cd": 0.0, "roll": 0.0, "kills": 0, "speed": 0.0}
+var P := {"x": 0.0, "z": 20.0, "a": PI, "hp": 100.0, "food": 100.0, "st": 100.0, "atk": 0.0, "cd": 0.0, "roll": 0.0, "kills": 0, "speed": 0.0, "guard": 0.0, "potion": 3, "back": 0.0, "dashv": 0.0, "stg": 0}
 var cam_a := 0.0
-var cam_p := 0.42
+var cam_p := 0.30
 var enemies: Array = []
 var animals: Array = []
 var bolt: MeshInstance3D
@@ -112,7 +112,7 @@ func _ready() -> void:
 	build_hud()
 	cam = Camera3D.new()
 	cam.far = 1200.0
-	cam.fov = 62.0
+	cam.fov = 56.0
 	add_child(cam)
 	cam.make_current()
 	if shot_mode:
@@ -125,9 +125,9 @@ func build_env() -> void:
 	env = Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.22, 0.42, 0.72)
-	sm.sky_horizon_color = Color(1.0, 0.82, 0.58)
-	sm.ground_horizon_color = Color(1.0, 0.82, 0.58)
+	sm.sky_top_color = Color(0.09, 0.15, 0.30)
+	sm.sky_horizon_color = Color(0.92, 0.58, 0.42)
+	sm.ground_horizon_color = Color(0.7, 0.5, 0.42)
 	sm.ground_bottom_color = Color(0.45, 0.4, 0.35)
 	sm.sun_angle_max = 25.0
 	sm.sun_curve = 0.15
@@ -135,24 +135,24 @@ func build_env() -> void:
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.78, 0.9)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_color = Color(0.38, 0.45, 0.65)
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.85
+	env.tonemap_exposure = 0.95
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.82, 0.68)
-	env.fog_density = 0.0045
+	env.fog_light_color = Color(0.55, 0.58, 0.68)
+	env.fog_density = 0.0075
 	env.fog_sky_affect = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.1
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.15
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.88, 0.7)
-	sun.light_energy = 0.95
-	sun.rotation_degrees = Vector3(-38, -35, 0)
+	sun.light_color = Color(1.0, 0.78, 0.55)
+	sun.light_energy = 1.0
+	sun.rotation_degrees = Vector3(-24, -35, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	add_child(sun)
@@ -344,7 +344,7 @@ func build_trees() -> void:
 		var x := -HALF + rng.randf() * HALF * 2.0
 		var z := -HALF + rng.randf() * HALF * 2.0
 		var h := hgt(x, z)
-		if h > 0.2 and h < 17.0 and Vector2(x - 10, z - 20).length() > 14.0 and Vector2(x, z).length() < 148.0:
+		if h > 0.2 and h < 17.0 and Vector2(x - 10, z - 20).length() > 14.0 and Vector2(x - 17.7, z - 4.0).length() > 18.0 and Vector2(x, z).length() < 148.0:
 			lst.append(Vector3(x, h, z))
 			if lst.size() >= 230:
 				break
@@ -568,46 +568,114 @@ func vp() -> Vector2:
 
 func btn_layout() -> void:
 	var s := vp()
-	btns = {"attack": [Vector2(s.x - 110, s.y - 120), 68.0], "roll": [Vector2(s.x - 230, s.y - 70), 46.0], "quality": [Vector2(s.x * 0.5 + 105, 20), 22.0]}
+	var A := Vector2(s.x - 105, s.y - 100)
+	btns = {"attack": [A, 64.0]}
+	var arc := [["dash", 192.0, 118.0, 38.0], ["guard", 224.0, 128.0, 36.0], ["charged", 258.0, 126.0, 40.0], ["recede", 290.0, 124.0, 30.0], ["potion", 0.0, 0.0, 0.0]]
+	for a in arc:
+		if a[0] == "potion":
+			btns["potion"] = [Vector2(s.x * 0.5 + 215, s.y - 30), 26.0]
+		else:
+			var r: float = deg_to_rad(a[1])
+			btns[a[0]] = [A + Vector2(cos(r), sin(r)) * a[2], a[3]]
+	btns["quality"] = [Vector2(s.x - 40, 40), 20.0]
+
+func mm_pt(wx: float, wz: float, c: Vector2, sc: float) -> Vector2:
+	var dx: float = wx - P.x
+	var dz: float = wz - P.z
+	var ca := cos(cam_a)
+	var sa := sin(cam_a)
+	var right: float = dx * ca - dz * sa
+	var fwd: float = -dx * sa - dz * ca
+	return c + Vector2(right, -fwd) * sc
 
 func _hud_draw() -> void:
 	var s := vp()
 	btn_layout()
 	var f := ThemeDB.fallback_font
 	# joystick
-	var jc: Vector2 = joy_c if joy_id != -1 else Vector2(120, s.y - 120)
-	hud.draw_circle(jc, 70, Color(1, 1, 1, 0.10))
-	hud.draw_arc(jc, 70, 0, TAU, 40, Color(1, 1, 1, 0.35), 3)
-	hud.draw_circle(jc + joy_v * 50, 30, Color(1, 1, 1, 0.35))
+	var jc: Vector2 = joy_c if joy_id != -1 else Vector2(120, s.y - 110)
+	hud.draw_circle(jc, 66, Color(1, 1, 1, 0.07))
+	hud.draw_arc(jc, 66, 0, TAU, 40, Color(1, 1, 1, 0.3), 2)
+	hud.draw_circle(jc + joy_v * 46, 28, Color(1, 1, 1, 0.3))
+	var labels := {"attack": "ATTACK", "dash": "DASH", "guard": "DEFLECT", "charged": "CHARGED", "recede": "RECEDE", "potion": "", "quality": "Q"}
 	for k in btns:
 		var b: Array = btns[k]
-		var c := Color(0.1, 0.1, 0.12, 0.55)
+		var c := Color(0.08, 0.09, 0.12, 0.6)
+		var rc := Color(0.9, 0.9, 0.95, 0.55)
 		if k == "attack":
-			c = Color(0.8, 0.25, 0.1, 0.6)
+			c = Color(0.1, 0.1, 0.14, 0.7)
+			rc = Color(1, 0.8, 0.5, 0.9)
+		if k == "guard" and P.guard > 0.0:
+			c = Color(0.3, 0.6, 0.9, 0.7)
+		if k == "potion":
+			continue
 		hud.draw_circle(b[0], b[1], c)
-		hud.draw_arc(b[0], b[1], 0, TAU, 32, Color(1, 0.85, 0.5, 0.8), 2)
-		var lbl: String = {"attack": "ATTACK", "roll": "ROLL", "quality": "Q"}[k]
-		var fs := 18 if k != "quality" else 16
+		hud.draw_arc(b[0], b[1], 0, TAU, 32, rc, 2)
+		var lbl: String = labels[k]
+		var fs := 16 if k == "attack" else 11
 		var w := f.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		hud.draw_string(f, b[0] + Vector2(-w / 2, 6), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
-	# bars
-	var bw := 240.0
-	var bx := s.x * 0.5 - bw / 2
-	var by := s.y - 62.0
-	var vals := [["HP", P.hp / 100.0, Color(0.85, 0.2, 0.2)], ["BHOOK", P.food / 100.0, Color(0.95, 0.6, 0.15)], ["STAMINA", P.st / 100.0, Color(0.2, 0.7, 0.6)]]
+		hud.draw_string(f, b[0] + Vector2(-w / 2, 5), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95))
+	# attack icon: three claw strokes
+	var A: Vector2 = btns["attack"][0]
 	for i in 3:
-		var r := Rect2(bx, by + i * 18, bw, 14)
-		hud.draw_rect(r, Color(0, 0, 0, 0.55))
-		hud.draw_rect(Rect2(r.position, Vector2(bw * clamp(vals[i][1], 0, 1), 14)), vals[i][2])
-		hud.draw_string(f, r.position + Vector2(6, 12), vals[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		hud.draw_line(A + Vector2(-22 + i * 14, -40), A + Vector2(-6 + i * 14, -14), Color(1, 1, 1, 0.85), 3)
+	# item slot diamond (potion)
+	var pc: Vector2 = btns["potion"][0]
+	hud.draw_colored_polygon(PackedVector2Array([pc + Vector2(0, -28), pc + Vector2(28, 0), pc + Vector2(0, 28), pc + Vector2(-28, 0)]), Color(0.1, 0.1, 0.13, 0.75))
+	hud.draw_circle(pc + Vector2(0, 2), 7, Color(0.9, 0.3, 0.3))
+	hud.draw_string(f, pc + Vector2(-3, 22), str(P.potion), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	# thin bars bottom centre
+	var bw := 340.0
+	var bx := s.x * 0.5 - bw / 2 - 20
+	var by := s.y - 36.0
+	var vals := [[P.hp / 100.0, Color(0.82, 0.78, 0.76), 9.0], [P.food / 100.0, Color(0.9, 0.55, 0.15), 4.0], [P.st / 100.0, Color(0.45, 0.75, 0.85), 4.0]]
+	var yy := by
+	for v in vals:
+		hud.draw_rect(Rect2(bx, yy, bw, v[2]), Color(0, 0, 0, 0.55))
+		hud.draw_rect(Rect2(bx, yy, bw * clamp(v[0], 0, 1), v[2]), v[1])
+		yy += v[2] + 2
+	hud.draw_string(f, Vector2(bx, by - 4), "HP  BHOOK  STAMINA", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6))
+	# minimap top-left
+	var mc := Vector2(86, 86)
+	var mr := 64.0
+	hud.draw_circle(mc, mr, Color(0.55, 0.62, 0.45, 0.85))
+	var prev := Vector2.ZERO
+	var havep := false
+	for zi in range(-150, 151, 6):
+		var p := mm_pt(river_x(float(zi)), float(zi), mc, 0.5)
+		if p.distance_to(mc) < mr - 2.0:
+			if havep and prev.distance_to(p) < 20.0:
+				hud.draw_line(prev, p, Color(0.35, 0.65, 0.8), 7)
+			prev = p
+			havep = true
+		else:
+			havep = false
+	var hp2 := mm_pt(hut_pos.x, hut_pos.z, mc, 0.5)
+	if hp2.distance_to(mc) < mr - 4.0:
+		hud.draw_rect(Rect2(hp2 - Vector2(4, 4), Vector2(8, 8)), Color(1, 0.8, 0.2))
+	for e in enemies:
+		if e.dead == 0.0:
+			var ep := mm_pt(e.n.position.x, e.n.position.z, mc, 0.5)
+			if ep.distance_to(mc) < mr - 3.0:
+				hud.draw_circle(ep, 3, Color(1, 0.15, 0.15))
+	hud.draw_colored_polygon(PackedVector2Array([mc + Vector2(0, -8), mc + Vector2(6, 7), mc + Vector2(-6, 7)]), Color(1, 1, 1))
+	hud.draw_arc(mc, mr, 0, TAU, 40, Color(0.95, 0.85, 0.5), 3)
+	# quest tracker
+	var qd := ""
+	if P.stg == 0:
+		qd = "Purane Ghar (jhopdi) tak jao  %d m" % int(Vector2(P.x - hut_pos.x, P.z - hut_pos.z).length())
+	elif P.stg == 1:
+		qd = "Shadow rakshas maaro  %d/5" % P.kills
+	else:
+		qd = "Adhyay 1 poora. Jai Shri Ram!"
+	hud.draw_string(f, Vector2(20, 176), "> " + qd, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.7))
 	# fps + quality
-	hud.draw_string(f, Vector2(s.x * 0.5 - 60, 36), fps_txt + " | Q:" + ["UCHCH", "MADHYAM", "KAM"][qual], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 1, 0.7))
-	hud.draw_string(f, Vector2(s.x - 290, 28), "Rakshas maare: %d/5" % P.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.9, 0.6))
+	hud.draw_string(f, Vector2(s.x - 150, 76), fps_txt + " | " + ["UCHCH", "MADHYAM", "KAM"][qual], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 1, 0.7))
 	if msg_t > 0.0:
 		var w2 := f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		hud.draw_string(f, Vector2(s.x * 0.5 - w2 / 2, 76), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.35, clamp(msg_t, 0, 1)))
+		hud.draw_string(f, Vector2(s.x * 0.5 - w2 / 2, 70), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.35, clamp(msg_t, 0, 1)))
 	if hit_flash > 0.0:
-		hud.draw_rect(Rect2(Vector2.ZERO, s), Color(0.8, 0, 0, hit_flash * 0.35))
+		hud.draw_rect(Rect2(Vector2.ZERO, s), Color(0.8, 0, 0, hit_flash * 0.3))
 
 func say(m: String) -> void:
 	msg = m
@@ -622,9 +690,22 @@ func over_button(p: Vector2) -> String:
 
 func press(k: String) -> void:
 	if k == "attack":
-		do_attack()
-	elif k == "roll":
-		do_roll()
+		do_attack(false)
+	elif k == "charged":
+		do_attack(true)
+	elif k == "dash":
+		do_roll(false)
+	elif k == "recede":
+		do_roll(true)
+	elif k == "guard":
+		if P.st >= 8.0 and P.guard <= 0.0:
+			P.st -= 8.0
+			P.guard = 0.55
+	elif k == "potion":
+		if P.potion > 0 and P.hp < 100.0:
+			P.potion -= 1
+			P.hp = min(100.0, P.hp + 40.0)
+			say("Aushadhi li: HP +40")
 	elif k == "quality":
 		qual = (qual + 1) % 3
 		sun.shadow_enabled = qual == 0
@@ -658,39 +739,52 @@ func _input(e: InputEvent) -> void:
 			cam_p = clamp(cam_p + e.relative.y * 0.004, 0.12, 1.0)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_SPACE:
-			do_attack()
+			do_attack(false)
 		elif e.keycode == KEY_SHIFT:
-			do_roll()
+			do_roll(false)
+		elif e.keycode == KEY_E:
+			press("guard")
+		elif e.keycode == KEY_Q:
+			do_attack(true)
 
-func do_attack() -> void:
+func do_attack(charged: bool) -> void:
 	if P.cd > 0.0 or P.atk > 0.0:
 		return
-	P.atk = 0.4
-	P.cd = 0.55
-	P.st = max(0.0, P.st - 6.0)
+	if charged:
+		if P.st < 25.0:
+			return
+		P.st -= 25.0
+		hit_flash = 0.0
+	P.atk = 0.4 if not charged else 0.6
+	P.cd = 0.55 if not charged else 0.9
+	P.st = max(0.0, P.st - 5.0)
 	var fwd := Vector3(sin(P.a), 0, cos(P.a))
+	var rng := 5.0 if not charged else 7.5
+	var dmg := 15.0 if not charged else 40.0
 	for e in enemies:
 		if e.dead > 0.0:
 			continue
 		var d: Vector3 = e.n.position - Vector3(P.x, e.n.position.y, P.z)
-		if d.length() < 4.6 and d.normalized().dot(fwd) > 0.2:
-			e.hp -= 15.0
-			e.n.position += d.normalized() * 1.2
+		if d.length() < rng and (charged or d.normalized().dot(fwd) > 0.2):
+			e.hp -= dmg
+			e.n.position += d.normalized() * (1.2 if not charged else 3.5)
 			if e.hp <= 0.0:
 				e.dead = 0.001
 				P.kills += 1
 				if P.kills >= 5 and not won:
 					won = true
+					P.stg = 2
 					say("YUGANT VIJAY! Dharti surakshit. Jai Shri Ram!")
 					msg_t = 20.0
 				else:
 					say("Rakshas dhvast! (%d/5)" % P.kills)
 
-func do_roll() -> void:
+func do_roll(back: bool) -> void:
 	if P.roll > 0.0 or P.st < 20.0:
 		return
 	P.st -= 20.0
 	P.roll = 0.35
+	P.dashv = -9.0 if back else 15.0
 
 func _process(dt: float) -> void:
 	t += dt
@@ -704,6 +798,10 @@ func _process(dt: float) -> void:
 	msg_t -= dt
 	hit_flash = max(0.0, hit_flash - dt * 2.0)
 	P.cd = max(0.0, P.cd - dt)
+	P.guard = max(0.0, P.guard - dt)
+	if P.stg == 0 and Vector2(P.x - hut_pos.x, P.z - hut_pos.z).length() < 9.0:
+		P.stg = 1
+		say("Jhopdi mil gayi. Ab 5 shadow rakshas maaro!")
 	# input
 	var mv := joy_v
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -719,8 +817,8 @@ func _process(dt: float) -> void:
 	var l := mv.length()
 	if P.roll > 0.0:
 		P.roll -= dt
-		P.x += sin(P.a) * 14.0 * dt
-		P.z += cos(P.a) * 14.0 * dt
+		P.x += sin(P.a) * P.dashv * dt
+		P.z += cos(P.a) * P.dashv * dt
 	elif l > 0.08:
 		# camera relative movement
 		var cf := Vector3(-sin(cam_a), 0, -cos(cam_a))
@@ -765,7 +863,7 @@ func _process(dt: float) -> void:
 	for an in animals:
 		update_animal(an, dt)
 	# camera
-	var cd := 5.0 if "close" in OS.get_cmdline_user_args() else 10.5
+	var cd := 5.0 if "close" in OS.get_cmdline_user_args() else 8.5
 	var cp := cos(cam_p)
 	var target := hero.position + Vector3(0, 2.2, 0)
 	var cpos := target + Vector3(sin(cam_a) * cd * cp, sin(cam_p) * cd, cos(cam_a) * cd * cp)
@@ -839,8 +937,13 @@ func update_demon(e: Dictionary, dt: float) -> void:
 			arms[i].rotation.x = -0.2 + sin(t * 2.0 + e.ph) * 0.1
 	if dist <= 2.2 and e.cd <= 0.0 and P.roll <= 0.0:
 		e.cd = 1.1
-		P.hp -= 9.0
-		hit_flash = 1.0
+		if P.guard > 0.0:
+			e.hp -= 20.0
+			n.position += d.normalized() * -3.0
+			say("DEFLECT!")
+		else:
+			P.hp -= 9.0
+			hit_flash = 1.0
 	var gy: float = max(hgt(n.position.x, n.position.z), -1.9)
 	n.position.y = gy + sin(t * 3.0 + e.ph) * 0.12
 	e.body.position.y = abs(sin(t * 6.0 + e.ph)) * 0.08
@@ -857,6 +960,6 @@ func update_animal(a: Dictionary, dt: float) -> void:
 		n.position.x = river_x(z) + 3.0 + sin(t * 0.4 + a.ph) * 2.0
 		n.rotation.y = cos(t * 0.25 + a.ph) * 0.2 + (0.0 if cos(t * 0.25 + a.ph) > 0 else PI)
 		var d := Vector2(n.position.x - P.x, n.position.z - P.z).length()
-		if d < 3.0 and P.roll <= 0.0 and fmod(t, 1.2) < dt:
+		if d < 3.0 and P.roll <= 0.0 and P.guard <= 0.0 and fmod(t, 1.2) < dt:
 			P.hp -= 7.0
 			hit_flash = 1.0
