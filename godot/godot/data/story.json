@@ -1,0 +1,69 @@
+{
+  "chapters": [
+    {"id": 1, "title": {"hi": "अध्याय 1: खोज", "en": "Adhyay 1: Discovery"},
+     "objective": {"hi": "चार जगह खोजो: पुराना घर, नदी, सुंदर बाग, गुफा", "en": "Discover 4 places: Old House, River, Sundar Bagh, Cave"}, "need": 4},
+    {"id": 2, "title": {"hi": "अध्याय 2: राक्षसों का खतरा", "en": "Adhyay 2: Rakshas Threat"},
+     "objective": {"hi": "5 छाया राक्षस मारो", "en": "Defeat 5 shadow rakshas"}, "need": 5},
+    {"id": 3, "title": {"hi": "अध्याय 3: शक्ति के टुकड़े", "en": "Adhyay 3: Shards of Power"},
+     "objective": {"hi": "5 शक्ति शार्ड इकट्ठे करो", "en": "Gather 5 Shakti shards"}, "need": 5},
+    {"id": 4, "title": {"hi": "अध्याय 4: शिव त्रिशूल", "en": "Adhyay 4: Shiva Trishul"},
+     "objective": {"hi": "पर्वत पर त्रिशूल तक पहुँचो और 5 शार्ड अर्पित करो", "en": "Reach the Trishul on Parvat and offer 5 shards"}, "need": 1},
+    {"id": 5, "title": {"hi": "अध्याय 5: प्रेत वन", "en": "Adhyay 5: Pret Van"},
+     "objective": {"hi": "प्रेत वन में 5 वेताल हराओ", "en": "Defeat 5 Vetals in Pret Van"}, "need": 5},
+    {"id": 6, "title": {"hi": "अध्याय 6: कमल सरोवर", "en": "Adhyay 6: Kamal Sarovar"},
+     "objective": {"hi": "3 पवित्र कमल लो (मकर से सावधान), फिर त्रिशूल पर अर्पित करो", "en": "Collect 3 sacred Kamal (beware Makar), then offer them at the Trishul"}, "need": 4},
+    {"id": 7, "title": {"hi": "अंतिम युद्ध", "en": "The Final Battle"},
+     "objective": {"hi": "कालासुर को हराओ", "en": "Defeat KAALASUR"}, "need": 1},
+    {"id": 8, "title": {"hi": "युगांत विजय", "en": "YUGANT VIJAY"},
+     "objective": {"hi": "धरती सुरक्षित है। जय श्री राम!", "en": "The land is safe. Jai Shri Ram!"}, "need": 1}
+  ],
+  "places": {
+    "ghar": {"hi": "पुराना घर", "en": "Old House"},
+    "nadi": {"hi": "नदी", "en": "River"},
+    "bagh": {"hi": "सुंदर बाग", "en": "Sundar Bagh"},
+    "gufa": {"hi": "गुफा", "en": "Cave"},
+    "parvat": {"hi": "पर्वत", "en": "Parvat"},
+    "pret": {"hi": "प्रेत वन", "en": "Pret Van"},
+    "sarovar": {"hi": "कमल सरोवर", "en": "Kamal Sarovar"}
+  },
+  "cutscenes": {
+    "intro": {"steps": [
+      {"focus": "ghar", "dist": 22, "height": 9, "angle": 0.6, "line": "intro_1", "fx": ""},
+      {"focus": "parvat", "dist": 60, "height": 28, "angle": 2.4, "line": "intro_2", "fx": ""}]},
+    "disc_ghar": {"steps": [{"focus": "ghar", "dist": 16, "height": 6, "angle": 0.8, "line": "disc_ghar", "fx": ""}]},
+    "disc_nadi": {"steps": [{"focus": "nadi", "dist": 18, "height": 7, "angle": 1.8, "line": "disc_nadi", "fx": ""}]},
+    "disc_bagh": {"steps": [{"focus": "bagh", "dist": 18, "height": 7, "angle": 2.6, "line": "disc_bagh", "fx": ""}]},
+    "disc_gufa": {"steps": [{"focus": "gufa", "dist": 20, "height": 8, "angle": 3.4, "line": "disc_gufa", "fx": ""}]},
+    "disc_parvat": {"steps": [{"focus": "parvat", "dist": 26, "height": 12, "angle": 0.4, "line": "disc_parvat", "fx": ""}]},
+    "disc_pret": {"steps": [{"focus": "pret", "dist": 22, "height": 9, "angle": 5.0, "line": "disc_pret", "fx": ""}]},
+    "disc_sarovar": {"steps": [{"focus": "sarovar", "dist": 20, "height": 8, "angle": 1.2, "line": "disc_sarovar", "fx": ""}]},
+    "astra": {"steps": [
+      {"focus": "parvat", "dist": 14, "height": 6, "angle": 0.2, "line": "astra_1", "fx": "glow"},
+      {"focus": "hero", "dist": 8, "height": 3, "angle": 3.1, "line": "astra_2", "fx": "lightning"}]},
+    "kaalasur": {"steps": [
+      {"focus": "parvat", "dist": 30, "height": 8, "angle": 1.0, "line": "kaal_1", "fx": "storm"},
+      {"focus": "boss", "dist": 24, "height": 6, "angle": 0.0, "line": "kaal_2", "fx": "lightning"},
+      {"focus": "hero", "dist": 8, "height": 3, "angle": 3.6, "line": "kaal_3", "fx": ""}]},
+    "vijay": {"steps": [
+      {"focus": "boss", "dist": 18, "height": 5, "angle": 2.0, "line": "vijay_1", "fx": "clear"},
+      {"focus": "hero", "dist": 10, "height": 4, "angle": 0.5, "line": "vijay_2", "fx": "glow"}]}
+  },
+  "lines": {
+    "intro_1": {"who": {"hi": "सूत्रधार", "en": "Narrator"}, "hi": "धरती पर छाया उतर आई है। पुराने घर में तुम्हारी यात्रा शुरू होती है।", "en": "Shadow has fallen over the land. Your journey begins at the old house."},
+    "intro_2": {"who": {"hi": "सूत्रधार", "en": "Narrator"}, "hi": "दूर पर्वत पर शिव का त्रिशूल सोया है। जाओ, योद्धा।", "en": "Far on the mountain, Shiva's Trishul sleeps. Go, warrior."},
+    "disc_ghar": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "पुराना घर। यहाँ भोजन और आराम मिलेगा।", "en": "The old house. Food and rest wait here."},
+    "disc_nadi": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "पवित्र नदी। इसके किनारे मकर छिपे हैं।", "en": "The sacred river. Makar lurk along its banks."},
+    "disc_bagh": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "सुंदर बाग। यहाँ अब भी शांति बाकी है।", "en": "Sundar Bagh. Some peace remains here."},
+    "disc_gufa": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "यह गुफा... यहाँ कुछ जाग रहा है।", "en": "This cave... something stirs within."},
+    "disc_parvat": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "पर्वत पर शिव का त्रिशूल। मेरा लक्ष्य यही है।", "en": "The Trishul of Shiva on the mountain. This is my goal."},
+    "disc_pret": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "प्रेत वन। यहाँ वेताल घूमते हैं।", "en": "Pret Van. The Vetals roam here."},
+    "disc_sarovar": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "कमल सरोवर। पवित्र कमल यहीं खिलते हैं।", "en": "Kamal Sarovar. The sacred lotus blooms here."},
+    "astra_1": {"who": {"hi": "शिव वाणी", "en": "Voice of Shiva"}, "hi": "पाँच शक्ति अर्पित हुईं। त्रिशूल जाग उठा।", "en": "Five shards offered. The Trishul awakens."},
+    "astra_2": {"who": {"hi": "शिव वाणी", "en": "Voice of Shiva"}, "hi": "त्रिशूल अस्त्र मिला: वार में 40 प्रतिशत ज्यादा शक्ति।", "en": "Trishul Astra gained: 40 percent more damage."},
+    "kaal_1": {"who": {"hi": "आकाश", "en": "The Sky"}, "hi": "आसमान काला हो गया। बिजली कड़क रही है।", "en": "The sky turns black. Lightning cracks."},
+    "kaal_2": {"who": {"hi": "कालासुर", "en": "Kaalasur"}, "hi": "मैं कालासुर हूँ। मैं जाग गया। यह धरती मेरी है!", "en": "I am Kaalasur. I have awakened. This land is mine!"},
+    "kaal_3": {"who": {"hi": "योद्धा", "en": "Warrior"}, "hi": "जब तक मेरे हाथ में त्रिशूल है, कोई छाया नहीं टिकेगी। सावधान, उसका वार ज़मीन हिला देता है!", "en": "While I hold the Trishul, no shadow will stand. Beware, his slam shakes the ground!"},
+    "vijay_1": {"who": {"hi": "कालासुर", "en": "Kaalasur"}, "hi": "यह... असंभव... उजाला...", "en": "Impossible... the light..."},
+    "vijay_2": {"who": {"hi": "सूत्रधार", "en": "Narrator"}, "hi": "युगांत विजय! धरती सुरक्षित है। जय श्री राम!", "en": "YUGANT VIJAY! The land is safe. Jai Shri Ram!"}
+  }
+}
